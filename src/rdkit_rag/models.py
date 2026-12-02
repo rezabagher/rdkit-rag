@@ -19,9 +19,7 @@ class Chunk(BaseModel):
     content: str
 
     @staticmethod
-    def make_id(
-        file_path: str, symbol_name: str | None, start_line: int, end_line: int
-    ) -> str:
+    def make_id(file_path: str, symbol_name: str | None, start_line: int, end_line: int) -> str:
         """Deterministic id derived from location, so re-indexing the same
         repository state produces the same ids."""
         key = f"{file_path}:{symbol_name or ''}:{start_line}:{end_line}"

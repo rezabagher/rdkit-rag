@@ -13,9 +13,9 @@ from rdkit_rag.evaluation import (
     QuestionSet,
     QuestionSetError,
     Target,
+    default_questions_path,
     evaluate,
     first_relevant_rank,
-    default_questions_path,
     load_questions,
     missing_targets,
     same_commit,
@@ -24,7 +24,6 @@ from rdkit_rag.evaluation import (
 from rdkit_rag.indexer import run_index
 from rdkit_rag.models import Chunk
 from rdkit_rag.retriever import SearchResult
-
 
 
 def _chunk(path: str, symbol: str | None, i: int = 0) -> Chunk:
@@ -187,10 +186,7 @@ def test_shipped_question_set_is_well_formed():
 class FakeEmbeddingService:
     def embed_texts(self, texts):
         return np.vstack(
-            [
-                np.frombuffer(hashlib.sha256(t.encode()).digest()[:8], dtype=np.uint8)
-                for t in texts
-            ]
+            [np.frombuffer(hashlib.sha256(t.encode()).digest()[:8], dtype=np.uint8) for t in texts]
         ).astype(np.float32)
 
 
@@ -219,8 +215,17 @@ def test_eval_command_keyword_mode_end_to_end(tmp_path, monkeypatch):
 
     result = CliRunner().invoke(
         app,
-        ["eval", str(questions), "--mode", "keyword", "--k", "1", "--details",
-         "--output", str(out)],
+        [
+            "eval",
+            str(questions),
+            "--mode",
+            "keyword",
+            "--k",
+            "1",
+            "--details",
+            "--output",
+            str(out),
+        ],
     )
 
     assert result.exit_code == 0, result.output
@@ -260,8 +265,7 @@ def test_eval_creates_the_output_directory(tmp_path, monkeypatch):
     _tiny_index(tmp_path, monkeypatch)
     questions = _write(
         tmp_path,
-        '[[question]]\nid = "k"\nquery = "kekulize_rings"\n'
-        'relevant = [{ file = "molops.py" }]\n',
+        '[[question]]\nid = "k"\nquery = "kekulize_rings"\nrelevant = [{ file = "molops.py" }]\n',
     )
     out = tmp_path / "results" / "run1.json"
 
@@ -296,8 +300,7 @@ def test_eval_survives_truncated_metadata(tmp_path, monkeypatch):
     (data_dir / "index_metadata.json").write_text('{"repository_pa')
     questions = _write(
         tmp_path,
-        '[[question]]\nid = "k"\nquery = "kekulize_rings"\n'
-        'relevant = [{ file = "molops.py" }]\n',
+        '[[question]]\nid = "k"\nquery = "kekulize_rings"\nrelevant = [{ file = "molops.py" }]\n',
     )
 
     result = CliRunner().invoke(app, ["eval", str(questions), "--mode", "keyword"])

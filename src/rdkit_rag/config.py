@@ -25,19 +25,13 @@ class Config:
     embedding_model: str = field(
         default_factory=lambda: os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
     )
-    ollama_model: str = field(
-        default_factory=lambda: os.getenv("OLLAMA_MODEL", "qwen3:8b")
-    )
+    ollama_model: str = field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "qwen3:8b"))
     ollama_host: str = field(
         default_factory=lambda: os.getenv("OLLAMA_HOST", "http://localhost:11434")
     )
-    data_dir: Path = field(
-        default_factory=lambda: Path(os.getenv("RDKIT_RAG_DATA_DIR", ".data"))
-    )
+    data_dir: Path = field(default_factory=lambda: Path(os.getenv("RDKIT_RAG_DATA_DIR", ".data")))
     max_file_size_bytes: int = field(
-        default_factory=lambda: int(
-            os.getenv("RDKIT_RAG_MAX_FILE_SIZE_BYTES", str(1_000_000))
-        )
+        default_factory=lambda: int(os.getenv("RDKIT_RAG_MAX_FILE_SIZE_BYTES", str(1_000_000)))
     )
     max_chunk_lines: int = field(
         default_factory=lambda: int(os.getenv("RDKIT_RAG_MAX_CHUNK_LINES", "200"))

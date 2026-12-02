@@ -109,9 +109,7 @@ class Retriever:
             if index is None or index.fingerprint != fingerprint:
                 index = KeywordIndex.build(self._chunks)
                 try:
-                    index.save(
-                        self.config.keyword_weights_path, self.config.keyword_vocab_path
-                    )
+                    index.save(self.config.keyword_weights_path, self.config.keyword_vocab_path)
                 except OSError:
                     pass  # read-only data dir: keep the in-memory index
             self._keyword_index = index
@@ -186,9 +184,7 @@ class Retriever:
         keyword_hits = self.keyword_index.search(query, candidates)
         vector_ranks = {i: r for r, (i, _) in enumerate(vector_hits, start=1)}
         keyword_ranks = {i: r for r, (i, _) in enumerate(keyword_hits, start=1)}
-        fused = reciprocal_rank_fusion(
-            [[i for i, _ in vector_hits], [i for i, _ in keyword_hits]]
-        )
+        fused = reciprocal_rank_fusion([[i for i, _ in vector_hits], [i for i, _ in keyword_hits]])
 
         # Merge in the definitions of code names that the top doc/header
         # results mention, as a third ranking.

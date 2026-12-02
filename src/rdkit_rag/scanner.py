@@ -54,8 +54,16 @@ def _git_listed_files(repo_root: Path) -> list[Path] | None:
     build downloads into External/ (all .gitignore'd)."""
     try:
         proc = subprocess.run(
-            ["git", "-C", str(repo_root), "ls-files", "-z", "--cached", "--others",
-             "--exclude-standard"],
+            [
+                "git",
+                "-C",
+                str(repo_root),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
             capture_output=True,
             check=True,
             timeout=120,

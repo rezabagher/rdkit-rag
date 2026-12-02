@@ -64,12 +64,14 @@ STOPWORDS = frozenset(
 
 
 # Suffixes stripped by the stemmer, longest first.
+# fmt: off
 _SUFFIXES = (
     "izations", "isations", "ization", "isation", "ations", "ation",
     "izing", "ising", "izers", "izer", "ized", "ised", "izes", "ises",
     "ize", "ise", "ities", "ity", "ings", "ing", "ers", "er", "ed",
     "ies", "es", "s",
 )
+# fmt: on
 _VOWELS = frozenset("aeiou")
 _MIN_STEM = 4
 
@@ -139,7 +141,7 @@ KEYWORD_INDEX_VERSION = 2
 def chunks_fingerprint(chunks: list[Chunk]) -> str:
     """Identifies the exact chunks (and keyword-index format) an index was
     built for."""
-    digest = hashlib.sha1(f"v{KEYWORD_INDEX_VERSION}\n".encode("utf-8"))
+    digest = hashlib.sha1(f"v{KEYWORD_INDEX_VERSION}\n".encode())
     for chunk in chunks:
         digest.update(chunk.id.encode("utf-8"))
         digest.update(b"\n")
@@ -147,9 +149,7 @@ def chunks_fingerprint(chunks: list[Chunk]) -> str:
 
 
 class KeywordIndex:
-    def __init__(
-        self, weights: sparse.csc_matrix, vocab: dict[str, int], fingerprint: str
-    ) -> None:
+    def __init__(self, weights: sparse.csc_matrix, vocab: dict[str, int], fingerprint: str) -> None:
         self.weights = weights  # (num_chunks, num_terms) BM25 term weights
         self.vocab = vocab
         self.fingerprint = fingerprint
@@ -159,9 +159,7 @@ class KeywordIndex:
         return self.weights.shape[0]
 
     @classmethod
-    def build(
-        cls, chunks: list[Chunk], k1: float = BM25_K1, b: float = BM25_B
-    ) -> KeywordIndex:
+    def build(cls, chunks: list[Chunk], k1: float = BM25_K1, b: float = BM25_B) -> KeywordIndex:
         vocab: dict[str, int] = {}
         rows: list[int] = []
         cols: list[int] = []
@@ -236,9 +234,7 @@ class KeywordIndex:
         return cls(weights, meta["vocab"], meta.get("fingerprint", ""))
 
 
-def reciprocal_rank_fusion(
-    rankings: list[list[int]], k: int = RRF_K
-) -> list[tuple[int, float]]:
+def reciprocal_rank_fusion(rankings: list[list[int]], k: int = RRF_K) -> list[tuple[int, float]]:
     """Merge several ranked lists of chunk indices into one.
 
     Each list contributes 1 / (k + rank) for every chunk in it, so a chunk

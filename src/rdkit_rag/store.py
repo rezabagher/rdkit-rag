@@ -8,12 +8,12 @@ one storage backend in this MVP (the local filesystem).
 
 from __future__ import annotations
 
-import json
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import IO, Iterator
+from typing import IO
 
 import numpy as np
 from pydantic import BaseModel
@@ -110,7 +110,7 @@ def make_metadata(
         repository_name=repository_path.resolve().name,
         num_chunks=num_chunks,
         embedding_model=embedding_model,
-        indexed_at=datetime.now(timezone.utc).isoformat(),
+        indexed_at=datetime.now(UTC).isoformat(),
         repository_commit=repository_commit,
         chunks_reused=chunks_reused,
     )

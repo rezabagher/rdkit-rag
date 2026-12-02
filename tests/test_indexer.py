@@ -88,9 +88,7 @@ def test_first_run_embeds_every_chunk(repo, tmp_path):
     assert embeddings.shape[0] == len(chunks)
 
 
-def test_unchanged_repo_embeds_nothing_and_never_loads_the_model(
-    repo, tmp_path, monkeypatch
-):
+def test_unchanged_repo_embeds_nothing_and_never_loads_the_model(repo, tmp_path, monkeypatch):
     config = _config(tmp_path)
     _index(repo, config)
     _, before = _stored(config)

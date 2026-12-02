@@ -1,7 +1,6 @@
 from rdkit_rag.chunker import chunk_cpp, chunk_markdown, chunk_python
 
-
-PY_SOURCE = '''\
+PY_SOURCE = """\
 def top_level_function(x):
     return x + 1
 
@@ -12,7 +11,7 @@ class Mol:
 
     def sanitize(self):
         return True
-'''
+"""
 
 
 def test_python_chunker_extracts_module_function():
