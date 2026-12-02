@@ -13,17 +13,17 @@
       "mode": "hybrid",
       "overall": {
         "count": 18,
-        "mrr": 0.3181,
-        "recall@1": 0.2778,
-        "recall@5": 0.3889,
+        "mrr": 0.3657,
+        "recall@1": 0.3333,
+        "recall@5": 0.4444,
         "recall@10": 0.4444
       },
       "by_category": {
         "concept": {
           "count": 18,
-          "mrr": 0.3181,
-          "recall@1": 0.2778,
-          "recall@5": 0.3889,
+          "mrr": 0.3657,
+          "recall@1": 0.3333,
+          "recall@5": 0.4444,
           "recall@10": 0.4444
         }
       },
@@ -38,7 +38,7 @@
         "shortest-path": 1,
         "brics": null,
         "draw-2d": null,
-        "library-enumeration": 7,
+        "library-enumeration": 1,
         "atom-pairs": 1,
         "mmff-charges": 4,
         "fragment-on-bonds": 3,

@@ -13,18 +13,18 @@
       "mode": "hybrid",
       "overall": {
         "count": 45,
-        "mrr": 0.4721,
-        "recall@1": 0.4222,
-        "recall@5": 0.5778,
-        "recall@10": 0.6222
+        "mrr": 0.4999,
+        "recall@1": 0.4444,
+        "recall@5": 0.6222,
+        "recall@10": 0.6667
       },
       "by_category": {
         "concept": {
           "count": 30,
-          "mrr": 0.2987,
-          "recall@1": 0.2667,
-          "recall@5": 0.3667,
-          "recall@10": 0.4333
+          "mrr": 0.3404,
+          "recall@1": 0.3,
+          "recall@5": 0.4333,
+          "recall@10": 0.5
         },
         "identifier": {
           "count": 15,
@@ -39,11 +39,11 @@
         "kekulize": 10,
         "smiles-parse": null,
         "canonical-smiles": null,
-        "sssr": null,
+        "sssr": 1,
         "aromaticity": 4,
         "circular-fp": 9,
         "substructure": null,
-        "canonical-ranking": null,
+        "canonical-ranking": 4,
         "add-hydrogens": 1,
         "conformers": 4,
         "uff-setup": null,

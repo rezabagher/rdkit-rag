@@ -6,6 +6,7 @@ import pytest
 from rdkit_rag.config import Config
 from rdkit_rag.linking import (
     LINK_SOURCES,
+    bindings,
     DefinitionIndex,
     looks_like_code_name,
     short_name,
@@ -131,3 +132,116 @@ def test_hybrid_search_adds_the_definition_a_doc_mentions(tmp_path: Path):
     # Vector and keyword modes are unchanged: no links.
     for mode in ("vector", "keyword"):
         assert all(r.linked_from is None for r in retriever.search("rings", 3, mode))
+
+
+# --- Python names, resolved through Boost.Python bindings -----------------
+
+
+def test_bindings_parse_the_bound_function():
+    wrapper = """
+    python::def("GetSSSR", getSSSR,
+                (python::arg("mol"), python::arg("includeDativeBonds") = false),
+                docString.c_str());
+    python::def("MolToSmiles",
+                (std::string(*)(const ROMol &, const SmilesWriteParams &))RDKit::MolToSmiles,
+                (python::arg("mol"), python::arg("params")));
+    .def("GetNumAtoms", &ROMol::getNumAtoms, "number of atoms")
+    .def("Lambda", [](const ROMol &m) { return m.getNumAtoms(); })
+    python::def("Bare", bareFunction);
+    """
+    assert bindings(wrapper) == [
+        ("GetSSSR", "getSSSR"),
+        ("MolToSmiles", "RDKit::MolToSmiles"),
+        ("GetNumAtoms", "ROMol::getNumAtoms"),
+        ("Bare", "bareFunction"),
+    ]
+
+
+def _wrap(path: str, symbol: str | None, content: str) -> Chunk:
+    return _chunk(f"Code/GraphMol/Wrap/{path}", symbol, content)
+
+
+SSSR_WRAPPER = [
+    _wrap("MolOps.cpp", "getSSSR", """VECT_INT_VECT getSSSR(ROMol &mol) {
+  VECT_INT_VECT rings;
+  python::list unused(3);
+  MolOps::findSSSR(mol, rings);
+  return rings;
+}"""),
+    _wrap("MolOps.cpp", "wrap_molops", 'python::def("GetSSSR", getSSSR, "docs");'),
+]
+
+
+def test_python_name_follows_the_wrapper_to_the_implementation():
+    find_sssr = _chunk("Code/GraphMol/FindRings.cpp", "MolOps::findSSSR", "int findSSSR() {}")
+    doc = _doc("Docs/book.md", "Use GetSSSR to get the rings.")
+    chunks = [find_sssr, doc, *SSSR_WRAPPER]
+    index = DefinitionIndex(chunks)
+
+    assert index.definition("GetSSSR") == 0
+    (link,) = index.links([1])
+    assert (link.definition, link.name) == (0, "GetSSSR")
+
+
+def test_bindings_match_the_exact_python_spelling():
+    chunks = [
+        _chunk("Code/GraphMol/FindRings.cpp", "findSSSR", "int findSSSR() {}"),
+        *SSSR_WRAPPER,
+    ]
+    index = DefinitionIndex(chunks)
+
+    # "getSSSR" is the wrapper helper's own name, not the Python name.
+    assert index.definition("getSSSR") == 1
+    assert index.definition("GETSSSR") == 1
+
+
+def test_same_named_cpp_code_beats_the_binding_and_binding_beats_python():
+    chunks = [
+        _chunk("Code/GraphMol/SmilesParse/SmilesParse.cpp", "MolFromSmarts", "RWMol *MolFromSmarts() {}"),
+        _chunk("Code/GraphMol/SmilesParse/SmilesParse.cpp", "SmartsToMol", "RWMol *SmartsToMol() {}"),
+        _chunk("Code/GraphMol/Matrices.cpp", "MolOps::getDistanceMat", "double *getDistanceMat() {}"),
+        _chunk("rdkit/Chem/Fingerprints/ClusterMols.py", "GetDistanceMatrix", "def GetDistanceMatrix(): ...",
+               language="Python"),
+        _wrap("rdmolfiles.cpp", "MolFromSmartsHelper", "ROMol *MolFromSmartsHelper(s) { return SmartsToMol(s); }"),
+        _wrap("MolOps.cpp", "getDistanceMatrix",
+              "PyObject *getDistanceMatrix(ROMol &m) { return MolOps::getDistanceMat(m); }"),
+        _wrap("module.cpp", "wrap", 'python::def("MolFromSmarts", MolFromSmartsHelper);\n'
+              'python::def("GetDistanceMatrix", getDistanceMatrix);'),
+    ]
+    index = DefinitionIndex(chunks)
+
+    assert index.definition("MolFromSmarts") == 0  # C++ of the same name
+    assert index.definition("GetDistanceMatrix") == 2  # not the Python function
+
+
+def test_wrapper_prefers_the_call_with_the_same_name():
+    chunks = [
+        _chunk("Code/GraphMol/DistGeomHelpers/Embedder.h", "EmbedMolecule", "inline int EmbedMolecule() {}"),
+        _chunk("Code/GraphMol/DistGeomHelpers/Embedder.cpp", "EmbedParameters", "EmbedParameters() {}"),
+        _wrap("rdDistGeom.cpp", "EmbedMolecule", """int EmbedMolecule(ROMol &mol) {
+  double t = DGeomHelpers::EmbedParameters().basinThresh;
+  DGeomHelpers::EmbedParameters params(t);
+  return DGeomHelpers::EmbedMolecule(mol, params);
+}"""),
+        _wrap("rdDistGeom.cpp", "wrap", 'python::def("EmbedMolecule", RDKit::EmbedMolecule);'),
+    ]
+    # The header's inline definition, not the parameters constructor or
+    # the local variable "params".
+    assert DefinitionIndex(chunks).definition("EmbedMolecule") == 0
+
+
+def test_method_bindings_stay_in_their_class_and_ambiguous_names_are_dropped():
+    chunks = [
+        _chunk("Code/GraphMol/CIPLabeler/CIPMol.cpp", "CIPMol::getNumAtoms", "unsigned getNumAtoms() {}"),
+        _chunk("Code/GraphMol/ROMol.cpp", "ROMol::getNumHeavyAtoms", "unsigned getNumHeavyAtoms() {}"),
+        _chunk("Code/GraphMol/Conformer.cpp", "Conformer::clear", "void clear() {}"),
+        _chunk("Code/GraphMol/Trajectory.cpp", "Trajectory::clear", "void clear() {}"),
+        _wrap("Mol.cpp", "wrap", '.def("NumAtoms", &ROMol::getNumAtoms)\n'
+              '.def("GetNumHeavyAtoms", &ROMol::getNumHeavyAtoms)\n'
+              '.def("ClearAll", &Conformer::clear)\n.def("ClearAll", &Trajectory::clear)'),
+    ]
+    index = DefinitionIndex(chunks)
+
+    assert index.definition("NumAtoms") is None  # not CIPMol's method
+    assert index.definition("GetNumHeavyAtoms") == 1
+    assert index.definition("ClearAll") is None  # bound to two classes
