@@ -49,8 +49,12 @@ Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
   a code-specific embedding model.
 - [ ] **Reranking**: re-order the top ~50 candidates with a cross-encoder.
   *Done when* it improves MRR on the eval set without making search too slow.
-  A general web-search reranker (`ms-marco-MiniLM-L-6-v2`) didn't help;
-  next to try: `bge-reranker-base` or a code-trained reranker.
+  General text rerankers don't help: `ms-marco-MiniLM-L-6-v2` gave no gain,
+  and `bge-reranker-base` (top 30, ~1.9 s per query on a GTX 1650 Ti) made
+  things worse. Reranking alone: built-in MRR 0.47 -> 0.31, held-out R@10
+  0.44 -> 0.28. Fused with the hybrid order: built-in R@10 unchanged, MRR
+  0.47 -> 0.42; held-out R@10 0.44 -> 0.50 but MRR 0.32 -> 0.14. Next to try:
+  a code-trained reranker.
 
 ## Phase 2: Deeper code understanding
 
