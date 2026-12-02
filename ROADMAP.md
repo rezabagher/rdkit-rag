@@ -16,7 +16,7 @@ measure first, then improve retrieval, then deepen code understanding.
   plus 18 held-out questions
 - Definition links: hybrid search follows code names in the top docs and
   headers to the code that defines them
-- 127 unit tests, no model download needed to run them
+- 133 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
@@ -44,7 +44,7 @@ Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
   doc translations, down-weighting or capping docs, capping chunks per file,
   boosting the `.cpp` next to a matching header, and reranking with
   `ms-marco-MiniLM-L-6-v2` (also ~2 s per query).
-- [ ] **Remaining concept misses** (R@10 0.43): often the explaining docs
+- [ ] **Remaining concept misses** (R@10 0.50): often the explaining docs
   never name the function. Ideas: links from query words to symbol names,
   a code-specific embedding model.
 - [ ] **Reranking**: re-order the top ~50 candidates with a cross-encoder.
@@ -56,8 +56,14 @@ Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 
 - [ ] **tree-sitter C++ chunking**: replace the heuristic chunker with a real
   parse; keep the heuristic as a fallback.
-- [ ] **Python ↔ C++ links**: map `rdkit.Chem` functions to the C++ code they
-  wrap through the Boost.Python wrapper files, and retrieve both together.
+- [x] **Python ↔ C++ links**: Python names are mapped to the C++ code they
+  wrap through the Boost.Python `def(...)` registrations (following wrapper
+  helpers to the function they call), and definition links use the mapping.
+  Concept R@10 0.43 -> 0.50, MRR 0.30 -> 0.34; held-out MRR 0.32 -> 0.37
+  (R@10 unchanged); no question got worse on either set. 987 of ~1,400
+  bound names resolve.
+- [ ] **Python/C++ pairs in results**: show a Python function's wrapper and
+  C++ implementation together in `search` and `ask` output.
 - [ ] **Test ↔ implementation links**: connect Catch2 `TEST_CASE`s and Python
   tests to the functions they exercise.
 

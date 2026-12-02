@@ -209,6 +209,14 @@ Docs/Book/RDKit_Book.rst)`. Only names that look like code (camelCase or
 snake_case) are followed, and declarations in headers and test code are
 skipped as targets.
 
+Documentation often uses the Python name of a C++ function. Those names are
+looked up through the Boost.Python registrations in RDKit's `Wrap/`
+directories: `python::def("GetSSSR", getSSSR, ...)` binds `GetSSSR` to a
+wrapper function, and the wrapper's body calls `MolOps::findSSSR`, so a doc
+that mentions `GetSSSR` links to `findSSSR` in `FindRings.cpp`. C++ code with
+the same name as the Python one (`SanitizeMol` -> `MolOps::sanitizeMol`) is
+used directly.
+
 The keyword index is code-aware: identifiers are matched whole and by their
 camelCase / snake_case parts (`MolToSmiles` also matches "smiles"), related
 word forms are merged (kekulization / kekulize), and test files are ranked
@@ -274,22 +282,24 @@ model):
 
 | mode    | R@1  | R@5  | R@10 | MRR  | concept R@10 | identifier R@10 |
 |---------|------|------|------|------|--------------|-----------------|
-| hybrid  | 0.42 | 0.58 | 0.62 | 0.47 | 0.43         | 1.00            |
+| hybrid  | 0.44 | 0.62 | 0.67 | 0.50 | 0.50         | 1.00            |
 | vector  | 0.18 | 0.40 | 0.44 | 0.26 | 0.23         | 0.87            |
 | keyword | 0.29 | 0.40 | 0.49 | 0.35 | 0.30         | 0.87            |
 
 Definition links (see [search](#2-search-no-llm-required)) raised hybrid
-concept R@10 from 0.27 to 0.43 and MRR from 0.14 to 0.30. Because that
-method was chosen while looking at these 45 questions, it was then checked
-once on 18 new concept questions written afterwards
-(`eval/heldout_questions.toml`, results in `eval/heldout_results.json`):
-hybrid R@10 went from 0.33 to 0.44 and MRR from 0.11 to 0.32 there, too.
+concept R@10 from 0.27 to 0.43 and MRR from 0.14 to 0.30; following Python
+names through their bindings then raised them to 0.50 and 0.34. Because
+these methods were chosen while looking at these 45 questions, each was then
+checked once on 18 new concept questions written afterwards
+(`eval/heldout_questions.toml`, results in `eval/heldout_results.json`).
+There, definition links raised hybrid R@10 from 0.33 to 0.44 and MRR from
+0.11 to 0.32; the Python bindings raised MRR to 0.37, with R@10 unchanged.
 
 ```bash
 rdkit-rag eval eval/heldout_questions.toml
 ```
 
-Concept questions are still the weak spot: more than half don't find the
+Concept questions are still the weak spot: half don't find the
 implementing code in the top 10, usually because the documentation that
 explains the concept never names the function.
 
@@ -310,16 +320,17 @@ is required to run the suite.
 
 - No reranking step after hybrid retrieval. On the built-in benchmark,
   plain-English "how does X work" questions find the implementing code in
-  the top 10 a little under half the time (identifier questions: 100%).
+  the top 10 half the time (identifier questions: 100%).
 - C/C++ chunking is heuristic (signature detection + brace counting), not a
   real parser. It handles typical function/method definitions well but can
   miss unusual formatting; it falls back to overlapping line-based chunks
   when it can't confidently find functions in a file.
 - No call graph or cross-reference analysis.
-- No Python/C++ binding detection (e.g. linking `rdkit.Chem` Python calls to
-  their C++ implementations). Definition links therefore take a Python name
-  in the docs, such as `GetSSSR`, to its Boost.Python wrapper rather than to
-  the C++ function the wrapper calls (`findSSSR`).
+- Python/C++ bindings are read with regular expressions over Boost.Python
+  `def("Name", function)` registrations, not with a C++ parser. A Python name
+  that several classes bind to different code (e.g. `GetNumAtoms`), or that
+  is bound to a lambda, is not resolved. They are only used for definition
+  links; search results are not grouped into Python/C++ pairs.
 - No test-to-implementation relationship detection.
 - The index records which embedding model built it, and `search`/`ask`
   always embed queries with that model. Changing `EMBEDDING_MODEL` takes

@@ -16,6 +16,11 @@ All notable changes to rdkit-rag are listed here. The format follows
 - `eval/heldout_questions.toml`: 18 held-out concept questions, written
   after the definition links were developed, to check that the gain is not
   specific to the built-in set (Recall@10 0.33 -> 0.44, MRR 0.11 -> 0.32).
+- Definition links follow Python names through RDKit's Boost.Python
+  registrations to the C++ code they wrap (`GetSSSR` -> `MolOps::findSSSR`).
+  Built-in benchmark: concept Recall@10 0.43 -> 0.50, MRR 0.30 -> 0.34;
+  overall hybrid Recall@10 0.62 -> 0.67, MRR 0.47 -> 0.50. Held-out: MRR
+  0.32 -> 0.37, Recall@10 unchanged (0.44).
 
 ## [0.1.0] - 2026-11-28
 
