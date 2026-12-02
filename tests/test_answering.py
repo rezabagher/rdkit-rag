@@ -75,4 +75,6 @@ def test_tiny_limit_still_keeps_part_of_top_result():
 
 
 def test_registry_model_names_with_port():
-    assert _FakeOllama("registry.local:5000/qwen", ["registry.local:5000/qwen:latest"]).is_available()
+    assert _FakeOllama(
+        "registry.local:5000/qwen", ["registry.local:5000/qwen:latest"]
+    ).is_available()

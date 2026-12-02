@@ -105,9 +105,7 @@ def _gap_chunks(
         if not _has_meaningful_content(lines[run_start : run_end + 1], min_content_lines):
             continue
         results.extend(
-            _line_chunks(
-                lines, run_start, run_end, symbol_name, max_chunk_lines, overlap_lines
-            )
+            _line_chunks(lines, run_start, run_end, symbol_name, max_chunk_lines, overlap_lines)
         )
     return results
 
@@ -151,7 +149,8 @@ def chunk_python(source: str, max_chunk_lines: int = 200) -> list[RawChunk]:
             warnings.simplefilter("ignore")
             tree = ast.parse(source)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
-        # e.g. Python 2 files, or generated code nested too deeply for ast. Still index them, just without symbols.
+        # e.g. Python 2 files, or generated code nested too deeply for ast.
+        # Still index them, just without symbols.
         return _line_chunks(lines, 0, n - 1, None, max_chunk_lines)
 
     results: list[RawChunk] = []
@@ -378,11 +377,7 @@ def _match_signature(
             pass  # constructor/destructor: Foo::Foo(...) {, ~Foo() {
         elif name in class_names or has_init_list:
             pass  # in-class constructor: Foo(int x) : d_x(x) {
-        elif (
-            _MACRO_NAME_RE.match(name)
-            and not first[:1].isspace()
-            and sig.rstrip().endswith("{")
-        ):
+        elif _MACRO_NAME_RE.match(name) and not first[:1].isspace() and sig.rstrip().endswith("{"):
             # Top-level macro block, e.g. TEST_CASE("SMILES parsing") {
             label = _FIRST_STRING_RE.search(" ".join(original[i : sig_end + 1]))
             if label:
@@ -473,9 +468,7 @@ def _fallback_line_chunks(
     return _line_chunks(lines, 0, len(lines) - 1, None, max_chunk_lines, overlap_lines)
 
 
-def chunk_cpp(
-    source: str, max_chunk_lines: int = 300, overlap_lines: int = 30
-) -> list[RawChunk]:
+def chunk_cpp(source: str, max_chunk_lines: int = 300, overlap_lines: int = 30) -> list[RawChunk]:
     """Heuristically chunk a C/C++ file by function. Code outside detected
     functions (class declarations, doc comments, globals) is kept as
     line-based chunks with a small overlap; if no functions are found at all
@@ -528,9 +521,7 @@ def _chunk_by_heading_indices(
         results.extend(_line_chunks(lines, 0, first - 1, None, max_chunk_lines))
 
     for idx, (start_idx, heading) in enumerate(heading_idxs):
-        end_idx = (
-            heading_idxs[idx + 1][0] - 1 if idx + 1 < len(heading_idxs) else n - 1
-        )
+        end_idx = heading_idxs[idx + 1][0] - 1 if idx + 1 < len(heading_idxs) else n - 1
         results.extend(_line_chunks(lines, start_idx, end_idx, heading, max_chunk_lines))
     return results
 
@@ -589,9 +580,7 @@ def chunk_rst(source: str, max_chunk_lines: int = 200) -> list[RawChunk]:
 # --------------------------------------------------------------------------
 
 
-def chunk_file(
-    repo_root: Path, relative_path: str, max_chunk_lines: int = 200
-) -> list[Chunk]:
+def chunk_file(repo_root: Path, relative_path: str, max_chunk_lines: int = 200) -> list[Chunk]:
     """Read and chunk a single repository-relative file, returning Chunk
     models. Never raises - unreadable or unparsable files just yield no
     chunks so indexing the rest of the repository can continue.

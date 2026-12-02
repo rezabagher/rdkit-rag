@@ -110,9 +110,7 @@ def run_index(
     all_chunks: list[Chunk] = []
     files_indexed = 0
     for relative_path in relative_paths:
-        file_chunks = chunk_file(
-            repo_path, relative_path, max_chunk_lines=config.max_chunk_lines
-        )
+        file_chunks = chunk_file(repo_path, relative_path, max_chunk_lines=config.max_chunk_lines)
         if file_chunks:
             files_indexed += 1
             all_chunks.extend(file_chunks)
@@ -128,7 +126,7 @@ def run_index(
         # so an update with no changes doesn't pay the model start-up cost.
         service = embedding_service or EmbeddingService(config.embedding_model)
         new_vectors = service.embed_texts([texts[i] for i in missing])
-        for i, vector in zip(missing, new_vectors):
+        for i, vector in zip(missing, new_vectors, strict=True):
             rows[i] = vector
 
     if all_chunks:
@@ -145,9 +143,7 @@ def run_index(
     config.data_dir.mkdir(parents=True, exist_ok=True)
     save_chunks(all_chunks, config.chunks_path)
     save_embeddings(embeddings, config.embeddings_path)
-    KeywordIndex.build(all_chunks).save(
-        config.keyword_weights_path, config.keyword_vocab_path
-    )
+    KeywordIndex.build(all_chunks).save(config.keyword_weights_path, config.keyword_vocab_path)
     metadata = make_metadata(
         repo_path,
         len(all_chunks),

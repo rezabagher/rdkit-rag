@@ -42,7 +42,12 @@ CHUNKS = [
         "getMorganGenerator",
         "FingerprintGenerator *getMorganGenerator(unsigned int radius) { ... }",
     ),
-    _chunk(3, "Code/GraphMol/MolOps.cpp", "sanitize_mol", "void sanitize_mol(RWMol &mol) { kekulize(mol); }"),
+    _chunk(
+        3,
+        "Code/GraphMol/MolOps.cpp",
+        "sanitize_mol",
+        "void sanitize_mol(RWMol &mol) { kekulize(mol); }",
+    ),
 ]
 
 
@@ -110,7 +115,9 @@ def test_is_test_path(path, expected):
 
 def test_test_files_rank_below_implementation_for_same_words():
     chunks = [
-        _chunk(0, "Code/GraphMol/catch_kekulize.cpp", 'TEST_CASE("kekulize ring")', "kekulize ring"),
+        _chunk(
+            0, "Code/GraphMol/catch_kekulize.cpp", 'TEST_CASE("kekulize ring")', "kekulize ring"
+        ),
         _chunk(1, "Code/GraphMol/Kekulize.cpp", "kekulize", "kekulize ring"),
     ]
     hits = KeywordIndex.build(chunks).search("kekulize ring", top_k=2)

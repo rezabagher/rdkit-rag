@@ -69,9 +69,7 @@ def build_context(results: list[SearchResult], max_chars: int = MAX_CONTEXT_CHAR
 
 
 def format_sources(results: list[SearchResult]) -> list[str]:
-    return [
-        f"{r.chunk.file_path}:{r.chunk.start_line}-{r.chunk.end_line}" for r in results
-    ]
+    return [f"{r.chunk.file_path}:{r.chunk.start_line}-{r.chunk.end_line}" for r in results]
 
 
 def answer_question(

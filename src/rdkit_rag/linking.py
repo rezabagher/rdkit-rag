@@ -254,9 +254,9 @@ class DefinitionIndex:
     def links(self, ranking: list[int]) -> list[Link]:
         """Definitions of the code names mentioned by the top describing
         chunks in a ranking, most often mentioned first."""
-        sources = [
-            i for i in ranking[:LINK_WINDOW] if is_describing(self._chunks[i])
-        ][:LINK_SOURCES]
+        sources = [i for i in ranking[:LINK_WINDOW] if is_describing(self._chunks[i])][
+            :LINK_SOURCES
+        ]
 
         mentions: Counter[str] = Counter()
         first_seen: dict[str, tuple[str, int]] = {}

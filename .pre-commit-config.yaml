@@ -1,0 +1,10 @@
+# Optional: run the same checks as CI before each commit.
+#   pip install pre-commit && pre-commit install
+# Keep the ruff version in sync with pyproject.toml and the CI workflow.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format

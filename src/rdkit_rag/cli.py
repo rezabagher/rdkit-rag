@@ -29,6 +29,7 @@ from .ollama_client import (
 from .retriever import CorruptIndexError, EmptyIndexError, Retriever
 from .store import load_metadata
 
+
 class SearchMode(str, Enum):
     hybrid = "hybrid"
     vector = "vector"
@@ -171,9 +172,7 @@ def ask(
 
     retriever = Retriever(config)
     try:
-        result = answer_question(
-            question, retriever, ollama_client, top_k=top_k, mode=mode.value
-        )
+        result = answer_question(question, retriever, ollama_client, top_k=top_k, mode=mode.value)
     except (EmptyIndexError, CorruptIndexError, OllamaRequestError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
@@ -247,11 +246,7 @@ def eval_command(
 
     metadata = load_metadata(config.metadata_path)
     index_commit = metadata.repository_commit if metadata else None
-    if (
-        question_set.commit
-        and index_commit
-        and not same_commit(index_commit, question_set.commit)
-    ):
+    if question_set.commit and index_commit and not same_commit(index_commit, question_set.commit):
         typer.secho(
             f"Note: the index is of commit {index_commit[:12]}, but the question "
             f"set was checked against {question_set.commit[:12]}.",
@@ -259,9 +254,7 @@ def eval_command(
         )
     for qid, target in missing_targets(chunks, question_set):
         where = f"{target.file}" + (f" ({target.symbol})" if target.symbol else "")
-        typer.secho(
-            f"Warning: {qid}: no indexed chunk matches {where}", fg=typer.colors.YELLOW
-        )
+        typer.secho(f"Warning: {qid}: no indexed chunk matches {where}", fg=typer.colors.YELLOW)
 
     modes = ["hybrid", "vector", "keyword"] if mode is EvalMode.all else [mode.value]
     ks = tuple(sorted(set(k)))
@@ -301,9 +294,7 @@ def eval_command(
         typer.echo()
         typer.echo(f"{'question':<30}{'category':<12}" + "".join(f"{m:>9}" for m in modes))
         for q in question_set.questions:
-            ranks = "".join(
-                f"{(str(r.ranks[q.id]) if r.ranks[q.id] else '-'):>9}" for r in reports
-            )
+            ranks = "".join(f"{(str(r.ranks[q.id]) if r.ranks[q.id] else '-'):>9}" for r in reports)
             typer.echo(f"{q.id:<30}{q.category:<12}{ranks}")
 
     if output is not None:

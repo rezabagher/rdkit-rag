@@ -151,9 +151,7 @@ def first_relevant_rank(chunks: list[Chunk], targets: tuple[Target, ...]) -> int
     return None
 
 
-def missing_targets(
-    chunks: list[Chunk], question_set: QuestionSet
-) -> list[tuple[str, Target]]:
+def missing_targets(chunks: list[Chunk], question_set: QuestionSet) -> list[tuple[str, Target]]:
     """Targets that no indexed chunk matches. These questions can never be
     answered, which usually means the index is of a different repository
     version than the question set was written for."""
