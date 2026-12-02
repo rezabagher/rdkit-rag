@@ -33,7 +33,9 @@ neither the RDKit repository nor a model download, nor Ollama.
    request.
 2. Add or update tests for the behavior you change, and make sure `pytest`
    passes. CI runs the tests on Python 3.11, 3.12 and 3.13.
-3. If the change affects chunking, embedding or ranking, run the retrieval
+3. Format and lint the code (see [Code style](#code-style)); CI fails if
+   `ruff format --check` or `ruff check` reports anything.
+4. If the change affects chunking, embedding or ranking, run the retrieval
    benchmark before and after on the same index, and put both results in
    the pull request:
 
@@ -52,5 +54,27 @@ neither the RDKit repository nor a model download, nor Ollama.
 
 ## Code style
 
-Keep it simple and readable: standard library and the existing dependencies
-first, small functions, and comments that explain why rather than what.
+Python code is formatted and linted with [Ruff](https://docs.astral.sh/ruff/),
+configured in `pyproject.toml` (line length 100, Python 3.11 syntax). It is
+installed by `pip install -e ".[dev]"`. Before you commit:
+
+```bash
+ruff format .   # format the code
+ruff check .    # lint; `ruff check --fix .` fixes what it can
+```
+
+Or let pre-commit run both on every commit:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+Use the ruff version pinned in `pyproject.toml`, since other versions can
+format slightly differently. Most editors can run Ruff on save; point yours
+at the project's configuration.
+
+Beyond what Ruff checks: keep it simple and readable, with the standard
+library and the existing dependencies first, small functions, and comments
+that explain why rather than what. Add `# noqa` or `# fmt: off` only with a
+reason.

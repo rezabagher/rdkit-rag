@@ -346,8 +346,9 @@ See [ROADMAP.md](ROADMAP.md) for planned work.
 ## Contributing
 
 Bug reports and pull requests are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in
-[CHANGELOG.md](CHANGELOG.md).
+[CONTRIBUTING.md](CONTRIBUTING.md). Code is formatted and linted with
+[Ruff](https://docs.astral.sh/ruff/) (`ruff format .`, `ruff check .`), and
+CI checks both. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

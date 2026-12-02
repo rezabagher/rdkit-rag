@@ -8,6 +8,10 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 ### Added
 
+- Code formatting and linting with Ruff (`ruff format`, `ruff check`),
+  configured in `pyproject.toml`, checked in CI, with an optional
+  pre-commit hook. The existing code was reformatted once.
+
 - Definition links in hybrid search: code names mentioned in the top
   documentation and header results are followed to the chunks that define
   them, which are merged into the ranking and marked in `search` output.

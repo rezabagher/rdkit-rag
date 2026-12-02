@@ -32,7 +32,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ruff==0.17.6"]
 
 [project.urls]
 Homepage = "https://github.com/rezabagher/rdkit-rag"
@@ -55,3 +55,24 @@ rdkit_rag = ["data/*.toml"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import sorting, common bugs, modern syntax.
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "UP042",  # (str, Enum) -> StrEnum would change what str() returns for CLI choices
+]
+
+[tool.ruff.lint.per-file-ignores]
+# CLI commands print the error, then exit; chaining it would add nothing.
+"src/rdkit_rag/cli.py" = ["B904"]
+# The LLM system prompt keeps one instruction per line.
+"src/rdkit_rag/ollama_client.py" = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer declares CLI options as default values; that's the intended pattern.
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
