@@ -1,7 +1,9 @@
 """Search over the locally stored index: vector (cosine), keyword (BM25), or
 both combined with reciprocal rank fusion ("hybrid", the default). Hybrid
 search also follows code names mentioned in the top documentation and header
-results to their definitions (see linking.py).
+results to their definitions (see linking.py). In every mode, results are
+annotated with the Python names bound to them and, for Boost.Python wrapper
+code, the C++ implementation it calls.
 
 This is intentionally not optimized for millions of vectors - it's an MVP
 for searching a single repository's worth of chunks in memory.
@@ -9,7 +11,7 @@ for searching a single repository's worth of chunks in memory.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -48,6 +50,10 @@ class SearchResult:
     # Hybrid mode: set when this chunk defines a code name mentioned by a
     # documentation or header result, e.g. "findSSSR in Docs/Book/RDKit_Book.rst".
     linked_from: str | None = None
+    # Python names bound to this C++ code or wrapper (GetSSSR for findSSSR).
+    python_names: list[str] = field(default_factory=list)
+    # For Boost.Python wrapper code: the implementation it calls.
+    calls: Chunk | None = None
 
 
 def cosine_similarity_search(
@@ -159,6 +165,15 @@ class Retriever:
         return cosine_similarity_search(query_embedding, self._embeddings, top_k)
 
     def search(self, query: str, top_k: int = 8, mode: str = "hybrid") -> list[SearchResult]:
+        results = self._search(query, top_k, mode)
+        for result, i in results:
+            result.python_names = self.definitions.python_names(i)
+            calls = self.definitions.wrapped(i)
+            result.calls = self.chunks[calls] if calls is not None else None
+        return [result for result, _ in results]
+
+    def _search(self, query: str, top_k: int, mode: str) -> list[tuple[SearchResult, int]]:
+        """Results paired with their chunk indexes."""
         if mode not in SEARCH_MODES:
             raise ValueError(f"Unknown search mode {mode!r}; expected one of {SEARCH_MODES}")
         self._load()
@@ -168,14 +183,14 @@ class Retriever:
         if mode == "vector":
             hits = self._vector_hits(query, top_k)
             return [
-                SearchResult(chunk=chunks[i], score=s, vector_rank=r)
+                (SearchResult(chunk=chunks[i], score=s, vector_rank=r), i)
                 for r, (i, s) in enumerate(hits, start=1)
             ]
 
         if mode == "keyword":
             hits = self.keyword_index.search(query, top_k)
             return [
-                SearchResult(chunk=chunks[i], score=s, keyword_rank=r)
+                (SearchResult(chunk=chunks[i], score=s, keyword_rank=r), i)
                 for r, (i, s) in enumerate(hits, start=1)
             ]
 
@@ -202,12 +217,15 @@ class Retriever:
             return f"{link.name} in {chunks[link.source].file_path}"
 
         return [
-            SearchResult(
-                chunk=chunks[i],
-                score=score,
-                vector_rank=vector_ranks.get(i),
-                keyword_rank=keyword_ranks.get(i),
-                linked_from=linked_from(i),
+            (
+                SearchResult(
+                    chunk=chunks[i],
+                    score=score,
+                    vector_rank=vector_ranks.get(i),
+                    keyword_rank=keyword_ranks.get(i),
+                    linked_from=linked_from(i),
+                ),
+                i,
             )
             for i, score in fused[:top_k]
         ]

@@ -53,6 +53,11 @@ _BINDING_RE = re.compile(r'\bdef\(\s*"(\w+)"\s*,')
 _CALL_RE = re.compile(r"(?<![\w.>:])((?:\w+::)*)(\w+)\s*\(")
 # Qualifiers of calls that never lead to RDKit implementations.
 _FOREIGN_QUALIFIERS = ("std::", "boost::", "python::")
+# Calls that construct an error (throw ValueErrorException(...)) rather than
+# do the work.
+_ERROR_SUFFIXES = ("Exception", "Error")
+# At most this many Python names are shown for one implementation.
+MAX_PYTHON_NAMES = 5
 
 
 def is_header(chunk: Chunk) -> bool:
@@ -153,18 +158,39 @@ class DefinitionIndex:
             if chunk.symbol_name and chunk.language == "C++" and not is_test_path(chunk.file_path):
                 self._cpp[short_name(chunk.symbol_name)].append(i)
 
-        # Python name (exact spelling) -> implementation. A name that several
-        # classes bind to different code (GetNumAtoms, Clear) is ambiguous
-        # and dropped.
+        # Python name (exact spelling) -> implementation, and the wrapper
+        # helpers in between. A name that several classes bind to different
+        # code (GetNumAtoms, Clear) is ambiguous and dropped; overloads whose
+        # helpers all call the same function are not.
         targets: dict[str, set[int]] = defaultdict(set)
+        helpers: dict[str, set[int]] = defaultdict(set)
         for chunk in chunks:
             if not is_wrapper(chunk.file_path) or "def(" not in chunk.content:
                 continue
             for python_name, function in bindings(chunk.content):
-                target = self._implementation(python_name, function, chunk.file_path)
-                if target is not None:
+                found = self._implementation(python_name, function, chunk.file_path)
+                if found is not None:
+                    helper, target = found
                     targets[python_name].add(target)
+                    if helper is not None:
+                        helpers[python_name].add(helper)
         self._bound = {key: found.pop() for key, found in targets.items() if len(found) == 1}
+
+        # For showing Python and C++ code together: the Python names of each
+        # implementation and wrapper helper, and the implementation each
+        # helper calls.
+        self._python_names: dict[int, set[str]] = defaultdict(set)
+        helper_targets: dict[int, set[int]] = defaultdict(set)
+        for python_name, target in self._bound.items():
+            if python_name.startswith("__"):
+                continue  # operators such as __iadd__
+            self._python_names[target].add(python_name)
+            for helper in helpers[python_name]:
+                self._python_names[helper].add(python_name)
+                helper_targets[helper].add(target)
+        self._wraps = {
+            helper: found.pop() for helper, found in helper_targets.items() if len(found) == 1
+        }
 
     def _cpp_definition(self, qualified_name: str) -> int | None:
         """The C++ definition of a (possibly qualified) name outside wrapper
@@ -196,25 +222,38 @@ class DefinitionIndex:
         else:
             fits = dict.fromkeys(found, 0)
         # An exact Q::f match first; otherwise implementation files before
-        # headers (MolOps::addHs is in AddHs.cpp, declared in MolOps.h).
-        found.sort(key=lambda i: (fits[i] != 0, is_header(self._chunks[i]), fits[i]))
+        # headers (MolOps::addHs is in AddHs.cpp, declared in MolOps.h), and
+        # a file named after the function (SubstructMatch.cpp rather than
+        # an overload in XQMol.cpp).
+        found.sort(
+            key=lambda i: (
+                fits[i] != 0,
+                is_header(self._chunks[i]),
+                fits[i],
+                Path(self._chunks[i].file_path).stem != name,
+            )
+        )
         return found[0] if found else None
 
-    def _implementation(self, python_name: str, function: str, wrapper_file: str) -> int | None:
-        """The implementation of a C++ function bound in wrapper_file: its
-        own definition or, if it is a helper in wrapper code, the RDKit
+    def _implementation(
+        self, python_name: str, function: str, wrapper_file: str
+    ) -> tuple[int | None, int] | None:
+        """(wrapper helper, implementation) of a C++ function bound in
+        wrapper_file. The implementation is the function's own definition
+        (no helper) or, if it is a helper in wrapper code, the RDKit
         function the helper calls."""
         candidates = self._cpp.get(short_name(function), [])
         helpers = [i for i in candidates if self._chunks[i].file_path == wrapper_file]
         if not helpers:
             definition = self._cpp_definition(function)
             if definition is not None:
-                return definition
+                return None, definition
             helpers = [i for i in candidates if is_wrapper(self._chunks[i].file_path)]
         if not helpers:
             return None
 
-        content = self._chunks[helpers[0]].content
+        helper = helpers[0]
+        content = self._chunks[helper].content
         body = content[content.find("{") + 1 :] if "{" in content else ""
         calls = _CALL_RE.findall(body)
         # The wrapped function is most likely a call with the same name
@@ -229,10 +268,21 @@ class DefinitionIndex:
             # variables constructed with parentheses (params(...)) are skipped.
             if not qualifier and not looks_like_code_name(name):
                 continue
+            if name.endswith(_ERROR_SUFFIXES):
+                continue
             definition = self._cpp_definition(qualifier + name)
             if definition is not None:
-                return definition
+                return helper, definition
         return None
+
+    def python_names(self, i: int) -> list[str]:
+        """The Python names bound to a chunk: to the C++ implementation, or
+        to the wrapper helper that calls it. At most MAX_PYTHON_NAMES."""
+        return sorted(self._python_names.get(i, ()))[:MAX_PYTHON_NAMES]
+
+    def wrapped(self, i: int) -> int | None:
+        """For a wrapper helper, the chunk of the implementation it calls."""
+        return self._wraps.get(i)
 
     def definition(self, name: str) -> int | None:
         """The chunk that defines a code name, if any.

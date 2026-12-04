@@ -24,12 +24,29 @@ class AnswerResult:
     context: str
 
 
+def describe_pair(result: SearchResult) -> list[str]:
+    """Lines linking a result to its Python or C++ counterpart: the Python
+    names bound to it and, for wrapper code, the implementation it calls."""
+    lines = []
+    if result.python_names:
+        lines.append(f"Python:\n{', '.join(result.python_names)}")
+    if result.calls is not None:
+        target = result.calls
+        lines.append(
+            f"Calls:\n{target.symbol_name or '(none)'} "
+            f"({target.file_path}:{target.start_line}-{target.end_line})"
+        )
+    return lines
+
+
 def _format_block(index: int, result: SearchResult) -> str:
     chunk = result.chunk
+    pair = "".join(f"{line}\n\n" for line in describe_pair(result))
     return (
         f"[SOURCE {index}]\n"
         f"File:\n{chunk.file_path}\n\n"
         f"Symbol:\n{chunk.symbol_name or '(none)'}\n\n"
+        f"{pair}"
         f"Lines:\n{chunk.start_line}-{chunk.end_line}\n\n"
         f"Content:\n\n{chunk.content}\n"
     )

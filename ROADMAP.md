@@ -16,7 +16,7 @@ measure first, then improve retrieval, then deepen code understanding.
   plus 18 held-out questions
 - Definition links: hybrid search follows code names in the top docs and
   headers to the code that defines them
-- 133 unit tests, no model download needed to run them
+- 138 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
@@ -64,10 +64,11 @@ Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
   wrap through the Boost.Python `def(...)` registrations (following wrapper
   helpers to the function they call), and definition links use the mapping.
   Concept R@10 0.43 -> 0.50, MRR 0.30 -> 0.34; held-out MRR 0.32 -> 0.37
-  (R@10 unchanged); no question got worse on either set. 987 of ~1,400
+  (R@10 unchanged); no question got worse on either set. 978 of ~1,400
   bound names resolve.
-- [ ] **Python/C++ pairs in results**: show a Python function's wrapper and
-  C++ implementation together in `search` and `ask` output.
+- [x] **Python/C++ pairs in results**: `search` and `ask` show the Python
+  names bound to a C++ result, and for wrapper code the implementation it
+  calls (shown as a pointer, not added to the ranking; rankings unchanged).
 - [ ] **Test ↔ implementation links**: connect Catch2 `TEST_CASE`s and Python
   tests to the functions they exercise.
 

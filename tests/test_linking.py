@@ -292,3 +292,101 @@ def test_method_bindings_stay_in_their_class_and_ambiguous_names_are_dropped():
     assert index.definition("NumAtoms") is None  # not CIPMol's method
     assert index.definition("GetNumHeavyAtoms") == 1
     assert index.definition("ClearAll") is None  # bound to two classes
+
+
+# --- Python/C++ pairs shown with results ----------------------------------
+
+
+def test_python_names_and_the_implementation_a_wrapper_calls():
+    find_sssr = _chunk("Code/GraphMol/FindRings.cpp", "MolOps::findSSSR", "int findSSSR() {}")
+    num_atoms = _chunk("Code/GraphMol/ROMol.cpp", "ROMol::getNumAtoms", "unsigned getNumAtoms() {}")
+    add = _chunk("Code/ForceField/ForceField.cpp", "operator", "void operator+=() {}")
+    other = _chunk("Code/GraphMol/Other.cpp", "unrelated", "void unrelated() {}")
+    chunks = [
+        find_sssr,
+        num_atoms,
+        add,
+        other,
+        *SSSR_WRAPPER,
+        _wrap(
+            "Mol.cpp",
+            "wrap",
+            '.def("GetNumAtoms", &ROMol::getNumAtoms)\n.def("__iadd__", &ForceField::operator)',
+        ),
+    ]
+    index = DefinitionIndex(chunks)
+    helper = 4  # the getSSSR wrapper function
+
+    assert index.python_names(0) == ["GetSSSR"]
+    assert index.python_names(helper) == ["GetSSSR"]
+    assert index.python_names(1) == ["GetNumAtoms"]
+    assert index.python_names(2) == []  # operators are not shown
+    assert index.python_names(3) == []
+    assert index.wrapped(helper) == 0
+    # Bound directly, without a helper: nothing in between.
+    assert index.wrapped(1) is None
+
+
+def test_wrapper_skips_error_constructors_and_prefers_the_file_named_after_the_call():
+    chunks = [
+        _chunk("Code/RDGeneral/Exceptions.h", "ValueErrorException", "ValueErrorException() {}"),
+        _chunk("Code/GraphMol/XQMol.cpp", "SubstructMatch", "bool SubstructMatch() {}"),
+        _chunk("Code/GraphMol/SubstructMatch.cpp", "SubstructMatch", "bool SubstructMatch() {}"),
+        _wrap(
+            "rdmolops.cpp",
+            "helpHasSubstructMatch",
+            """bool helpHasSubstructMatch(const ROMol &mol) {
+  if (!mol.getNumAtoms()) throw ValueErrorException("empty");
+  return SubstructMatch(mol);
+}""",
+        ),
+        _wrap("rdmolops.cpp", "wrap", 'python::def("HasSubstructMatch", helpHasSubstructMatch);'),
+    ]
+    index = DefinitionIndex(chunks)
+
+    assert index.definition("HasSubstructMatch") == 2
+    assert index.python_names(0) == []
+
+
+def test_search_results_carry_their_python_names_and_wrapped_code(tmp_path: Path):
+    config = Config(data_dir=tmp_path)
+    find_sssr = _chunk("Code/GraphMol/FindRings.cpp", "MolOps::findSSSR", "int findSSSR() {}")
+    chunks = [find_sssr, *SSSR_WRAPPER]
+    save_chunks(chunks, config.chunks_path)
+    save_embeddings(np.eye(3, dtype="float32"), config.embeddings_path)
+
+    results = Retriever(config).search("findSSSR getSSSR GetSSSR", top_k=3, mode="keyword")
+
+    by_symbol = {r.chunk.symbol_name: r for r in results}
+    assert by_symbol["MolOps::findSSSR"].python_names == ["GetSSSR"]
+    assert by_symbol["MolOps::findSSSR"].calls is None
+    assert by_symbol["getSSSR"].python_names == ["GetSSSR"]
+    assert by_symbol["getSSSR"].calls == find_sssr
+
+
+def test_overloads_whose_helpers_call_the_same_function_are_not_ambiguous():
+    embed = _chunk("Code/GraphMol/Embedder.cpp", "DGeomHelpers::EmbedMolecule", "int Embed() {}")
+    chunks = [
+        embed,
+        _wrap(
+            "rdDistGeom.cpp",
+            "EmbedMolecule",
+            "int EmbedMolecule(ROMol &m) {\n  return DGeomHelpers::EmbedMolecule(m);\n}",
+        ),
+        _wrap(
+            "rdDistGeom.cpp",
+            "EmbedMolecule2",
+            "int EmbedMolecule2(ROMol &m, int s) {\n  return DGeomHelpers::EmbedMolecule(m, s);\n}",
+        ),
+        _wrap(
+            "rdDistGeom.cpp",
+            "wrap",
+            'python::def("EmbedMolecule", RDKit::EmbedMolecule);\n'
+            'python::def("EmbedMolecule", RDKit::EmbedMolecule2);',
+        ),
+    ]
+    index = DefinitionIndex(chunks)
+
+    assert index.definition("EmbedMolecule") == 0
+    assert index.wrapped(1) == index.wrapped(2) == 0
+    assert index.python_names(2) == ["EmbedMolecule"]

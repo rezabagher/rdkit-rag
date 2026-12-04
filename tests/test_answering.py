@@ -1,4 +1,4 @@
-from rdkit_rag.answering import select_context
+from rdkit_rag.answering import build_context, describe_pair, select_context
 from rdkit_rag.models import Chunk
 from rdkit_rag.ollama_client import (
     OllamaClient,
@@ -78,3 +78,25 @@ def test_registry_model_names_with_port():
     assert _FakeOllama(
         "registry.local:5000/qwen", ["registry.local:5000/qwen:latest"]
     ).is_available()
+
+
+def test_context_shows_python_names_and_the_called_implementation():
+    wrapper = _result(0, 10)
+    wrapper.python_names = ["GetSSSR"]
+    wrapper.calls = Chunk(
+        id="impl",
+        file_path="Code/GraphMol/FindRings.cpp",
+        language="C++",
+        symbol_name="MolOps::findSSSR",
+        start_line=790,
+        end_line=820,
+        content="int findSSSR() {}",
+    )
+    plain = _result(1, 10)
+
+    context = build_context([wrapper, plain])
+
+    assert "Python:\nGetSSSR\n" in context
+    assert "Calls:\nMolOps::findSSSR (Code/GraphMol/FindRings.cpp:790-820)\n" in context
+    assert context.count("Python:") == 1
+    assert describe_pair(plain) == []

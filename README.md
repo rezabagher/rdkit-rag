@@ -217,6 +217,24 @@ that mentions `GetSSSR` links to `findSSSR` in `FindRings.cpp`. C++ code with
 the same name as the Python one (`SanitizeMol` -> `MolOps::sanitizeMol`) is
 used directly.
 
+The same mapping is shown with every result, in all search modes and in the
+context `ask` sends to the model. C++ code bound to Python lists its Python
+names, and a wrapper function names the implementation it calls:
+
+```text
+File:
+Code/GraphMol/Wrap/MolOps.cpp
+
+Symbol:
+getSSSR
+
+Python:
+GetSSSR
+
+Calls:
+findSSSR (Code/GraphMol/FindRings.cpp:790-798)
+```
+
 The keyword index is code-aware: identifiers are matched whole and by their
 camelCase / snake_case parts (`MolToSmiles` also matches "smiles"), related
 word forms are merged (kekulization / kekulize), and test files are ranked

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import typer
 
-from .answering import answer_question
+from .answering import answer_question, describe_pair
 from .config import get_config
 from .evaluation import (
     QuestionSetError,
@@ -130,6 +130,9 @@ def search(
         typer.echo("Symbol:")
         typer.echo(chunk.symbol_name or "(none)")
         typer.echo()
+        for line in describe_pair(result):
+            typer.echo(line)
+            typer.echo()
         typer.echo("Lines:")
         typer.echo(f"{chunk.start_line}-{chunk.end_line}")
         typer.echo()
