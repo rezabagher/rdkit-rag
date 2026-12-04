@@ -412,3 +412,16 @@ def test_wrapper_skips_logging_calls_and_type_named_definitions():
 
     assert index.definition("GetExplicitValence") == 2
     assert index.python_names(0) == index.python_names(1) == []
+
+
+def test_functions_named_like_errors_are_still_followed():
+    chunks = [
+        _chunk("Code/GraphMol/MolAlign/AlignMolecules.cpp", "getAlignmentError", "double f() {}"),
+        _wrap(
+            "rdMolAlign.cpp",
+            "alignmentErrorHelper",
+            "double alignmentErrorHelper(ROMol &m) {\n  return MolAlign::getAlignmentError(m);\n}",
+        ),
+        _wrap("rdMolAlign.cpp", "wrap", 'python::def("AlignmentError", alignmentErrorHelper);'),
+    ]
+    assert DefinitionIndex(chunks).definition("AlignmentError") == 0

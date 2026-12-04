@@ -53,9 +53,9 @@ _BINDING_RE = re.compile(r'\bdef\(\s*"(\w+)"\s*,')
 _CALL_RE = re.compile(r"(?<![\w.>:])((?:\w+::)*)(\w+)\s*\(")
 # Qualifiers of calls that never lead to RDKit implementations.
 _FOREIGN_QUALIFIERS = ("std::", "boost::", "python::", "RDLog::")
-# Calls that construct an error (throw ValueErrorException(...)) or log a
-# warning rather than do the work.
-_ERROR_SUFFIXES = ("Exception", "Error", "Warning")
+# Calls that construct an exception to throw (ValueErrorException(...))
+# rather than do the work. (Logging goes through RDLog::, skipped above.)
+_ERROR_SUFFIXES = ("Exception",)
 # Definitions named like a type: conversion operators and accessors such as
 # "operator bool()" or "static const std::string &string()". Never the
 # implementation of a Python function.
