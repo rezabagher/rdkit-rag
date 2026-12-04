@@ -45,8 +45,19 @@ Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
   boosting the `.cpp` next to a matching header, and reranking with
   `ms-marco-MiniLM-L-6-v2` (also ~2 s per query).
 - [ ] **Remaining concept misses** (R@10 0.50): often the explaining docs
-  never name the function. Ideas: links from query words to symbol names,
-  a code-specific embedding model.
+  never name the function, or the question uses words the code doesn't
+  ("octanol-water partition" for Crippen logP, "drug-likeness" for QED).
+  Ideas: a code-specific embedding model; asking a larger local LLM for
+  candidate names (checked against the index).
+  Tried and rejected:
+  - Skipping link names that appear in many docs (`MolFromSmiles`,
+    `getNumAtoms`): at a 1% document-frequency cut-off R@10 rose 0.67 -> 0.71
+    (held-out 0.44 -> 0.50), but the gains were at ranks 7-10 and vanished
+    at 1.25%, so the cut-off was fitted to the questions.
+  - Asking `qwen3:1.7b` which RDKit functions implement the question and
+    linking to the names that exist: 0.6 s per question, built-in R@10
+    0.67 -> 0.69 but R@1 0.44 -> 0.40, held-out unchanged. The model mostly
+    invents names (`SurfaceAreaCalculator`, `DrugLikeScore`).
 - [ ] **Reranking**: re-order the top ~50 candidates with a cross-encoder.
   *Done when* it improves MRR on the eval set without making search too slow.
   General text rerankers don't help: `ms-marco-MiniLM-L-6-v2` gave no gain,
