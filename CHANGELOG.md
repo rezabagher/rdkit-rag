@@ -25,6 +25,16 @@ All notable changes to rdkit-rag are listed here. The format follows
   Built-in benchmark: concept Recall@10 0.43 -> 0.50, MRR 0.30 -> 0.34;
   overall hybrid Recall@10 0.62 -> 0.67, MRR 0.47 -> 0.50. Held-out: MRR
   0.32 -> 0.37, Recall@10 unchanged (0.44).
+- `search` results and `ask` context show the Python names bound to C++
+  code (`Python: GetSSSR`) and, for Boost.Python wrapper functions, the
+  implementation they call (`Calls: findSSSR (Code/GraphMol/FindRings.cpp:...)`).
+
+### Fixed
+
+- Python bindings no longer resolve to an error constructor that the
+  wrapper throws (`ValueErrorException`), and among same-named overloads the
+  one in the file named after the function is preferred
+  (`HasSubstructMatch` -> `SubstructMatch.cpp`, not `XQMol.cpp`).
 
 ## [0.1.0] - 2026-11-28
 
