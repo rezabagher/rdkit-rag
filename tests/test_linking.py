@@ -390,3 +390,25 @@ def test_overloads_whose_helpers_call_the_same_function_are_not_ambiguous():
     assert index.definition("EmbedMolecule") == 0
     assert index.wrapped(1) == index.wrapped(2) == 0
     assert index.python_names(2) == ["EmbedMolecule"]
+
+
+def test_wrapper_skips_logging_calls_and_type_named_definitions():
+    chunks = [
+        _chunk("Code/RDGeneral/RDLog.h", "deprecationWarning", "void deprecationWarning() {}"),
+        _chunk("Code/GraphMol/Builder.h", "string", "static const std::string &string() {}"),
+        _chunk("Code/GraphMol/Atom.cpp", "Atom::getValence", "int getValence() {}"),
+        _wrap(
+            "Atom.cpp",
+            "getExplicitValenceHelper",
+            """int getExplicitValenceHelper(const Atom *atom) {
+  RDLog::deprecationWarning("use GetValence");
+  std::string unused = string();
+  return getValence(atom);
+}""",
+        ),
+        _wrap("Atom.cpp", "wrap", '.def("GetExplicitValence", getExplicitValenceHelper)'),
+    ]
+    index = DefinitionIndex(chunks)
+
+    assert index.definition("GetExplicitValence") == 2
+    assert index.python_names(0) == index.python_names(1) == []

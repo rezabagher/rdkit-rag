@@ -52,10 +52,16 @@ _BINDING_RE = re.compile(r'\bdef\(\s*"(\w+)"\s*,')
 # method call (mol.getNumAtoms(), ptr->getIdx()).
 _CALL_RE = re.compile(r"(?<![\w.>:])((?:\w+::)*)(\w+)\s*\(")
 # Qualifiers of calls that never lead to RDKit implementations.
-_FOREIGN_QUALIFIERS = ("std::", "boost::", "python::")
-# Calls that construct an error (throw ValueErrorException(...)) rather than
-# do the work.
-_ERROR_SUFFIXES = ("Exception", "Error")
+_FOREIGN_QUALIFIERS = ("std::", "boost::", "python::", "RDLog::")
+# Calls that construct an error (throw ValueErrorException(...)) or log a
+# warning rather than do the work.
+_ERROR_SUFFIXES = ("Exception", "Error", "Warning")
+# Definitions named like a type: conversion operators and accessors such as
+# "operator bool()" or "static const std::string &string()". Never the
+# implementation of a Python function.
+_TYPE_NAMES = frozenset(
+    {"bool", "char", "double", "float", "int", "long", "operator", "string", "void"}
+)
 # At most this many Python names are shown for one implementation.
 MAX_PYTHON_NAMES = 5
 
@@ -156,7 +162,9 @@ class DefinitionIndex:
         self._cpp: dict[str, list[int]] = defaultdict(list)
         for i, chunk in enumerate(chunks):
             if chunk.symbol_name and chunk.language == "C++" and not is_test_path(chunk.file_path):
-                self._cpp[short_name(chunk.symbol_name)].append(i)
+                name = short_name(chunk.symbol_name)
+                if name not in _TYPE_NAMES:
+                    self._cpp[name].append(i)
 
         # Python name (exact spelling) -> implementation, and the wrapper
         # helpers in between. A name that several classes bind to different

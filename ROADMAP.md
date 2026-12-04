@@ -75,7 +75,7 @@ Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
   wrap through the Boost.Python `def(...)` registrations (following wrapper
   helpers to the function they call), and definition links use the mapping.
   Concept R@10 0.43 -> 0.50, MRR 0.30 -> 0.34; held-out MRR 0.32 -> 0.37
-  (R@10 unchanged); no question got worse on either set. 978 of ~1,400
+  (R@10 unchanged); no question got worse on either set. 958 of ~1,400
   bound names resolve.
 - [x] **Python/C++ pairs in results**: `search` and `ask` show the Python
   names bound to a C++ result, and for wrapper code the implementation it
