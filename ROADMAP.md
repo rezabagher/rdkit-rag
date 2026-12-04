@@ -10,17 +10,19 @@ measure first, then improve retrieval, then deepen code understanding.
   matching for C++, headings for docs; ~99% of non-blank lines indexed on RDKit
 - Local embeddings (sentence-transformers, BGE) and BM25 keyword search,
   combined into hybrid search
-- `search` and `ask` (Ollama) with cited sources
+- `search` and `ask` (Ollama) with cited sources, and `serve` to keep
+  the model loaded between searches
 - Incremental updates: re-running `index` embeds only new or changed code
 - `rdkit-rag eval`: 45-question benchmark reporting Recall@k and MRR,
   plus 18 held-out questions
 - Definition links: hybrid search follows code names in the top docs and
   headers to the code that defines them
-- 138 unit tests, no model download needed to run them
+- 151 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
-~7 s per search, ~44 s per answer with qwen3:1.7b.
+~6 s per search (0.5 s with `rdkit-rag serve` running), ~44 s per answer
+with qwen3:1.7b.
 
 ## Phase 1: Measure and improve retrieval
 
@@ -90,8 +92,10 @@ Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
   changed chunks are embedded. Updating a 21 Nov index (1,470 chunks changed)
   took 67 s instead of ~20 min. Still to do: re-chunk only files whose
   content hash changed, to cut the ~16 s no-change update further.
-- [ ] **Persistent server mode**: keep the embedding model loaded, so search
-  drops from ~7 s to under 1 s.
+- [x] **Persistent server mode**: `rdkit-rag serve` keeps the index and
+  embedding model loaded on 127.0.0.1; `search` and `ask` use it when it
+  runs. A `search` command takes 0.5 s instead of 5.7 s (the search itself
+  0.05 s), and the server reloads the index after `rdkit-rag index`.
 - [ ] **Streaming answers** from Ollama.
 - [ ] **Citation check**: verify every `[file:start-end]` in an answer refers to
   a chunk that was actually in the context.

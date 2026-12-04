@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
 
 from .ollama_client import OllamaClient
-from .retriever import Retriever, SearchResult
+from .retriever import SearchResult
 
 # Rough cap on how much context text we send to the model. Lower-ranked
 # chunks are truncated first if the total would exceed this.
@@ -15,6 +16,12 @@ MAX_CONTEXT_CHARS = 12_000
 _MIN_TRUNCATED_BLOCK_CHARS = 200
 
 _TRUNCATION_MARKER = "\n...[truncated]"
+
+
+class Searcher(Protocol):
+    """A Retriever, or a client of a running search server."""
+
+    def search(self, query: str, top_k: int, mode: str) -> list[SearchResult]: ...
 
 
 @dataclass
@@ -91,7 +98,7 @@ def format_sources(results: list[SearchResult]) -> list[str]:
 
 def answer_question(
     question: str,
-    retriever: Retriever,
+    retriever: Searcher,
     ollama_client: OllamaClient,
     top_k: int = 6,
     max_context_chars: int = MAX_CONTEXT_CHARS,

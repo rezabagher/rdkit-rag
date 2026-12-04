@@ -36,6 +36,11 @@ class Config:
     max_chunk_lines: int = field(
         default_factory=lambda: int(os.getenv("RDKIT_RAG_MAX_CHUNK_LINES", "200"))
     )
+    # Search server used by `search` and `ask` when one is running
+    # (`rdkit-rag serve`); "off" disables it.
+    server_url: str = field(
+        default_factory=lambda: os.getenv("RDKIT_RAG_SERVER", "http://127.0.0.1:8765")
+    )
 
     @property
     def chunks_path(self) -> Path:

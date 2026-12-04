@@ -266,7 +266,25 @@ SOURCES USED
 2. Code/GraphMol/testMolOps.cpp:45-90
 ```
 
-### 4. Measure retrieval quality
+### 4. Faster searches with a server (optional)
+
+Most of the ~6 s a `search` takes is loading PyTorch and the embedding
+model; the search itself takes about 0.05 s. To pay that cost once, keep a
+server running in another terminal:
+
+```bash
+rdkit-rag serve
+```
+
+While it runs, `search` and `ask` use it automatically (a search then takes
+about 0.5 s, most of it Python start-up), and fall back to searching
+in-process when it isn't running. The server listens on 127.0.0.1 only,
+port 8765 by default (`--port`; then set `RDKIT_RAG_SERVER` to its URL, or
+`RDKIT_RAG_SERVER=off` to never use a server). It is only used for the
+index directory it serves, and it reloads the index after
+`rdkit-rag index` rewrites it.
+
+### 5. Measure retrieval quality
 
 ```bash
 rdkit-rag eval                 # all three search modes side by side
@@ -347,8 +365,7 @@ is required to run the suite.
 - Python/C++ bindings are read with regular expressions over Boost.Python
   `def("Name", function)` registrations, not with a C++ parser. A Python name
   that several classes bind to different code (e.g. `GetNumAtoms`), or that
-  is bound to a lambda, is not resolved. They are only used for definition
-  links; search results are not grouped into Python/C++ pairs.
+  is bound to a lambda, is not resolved.
 - No test-to-implementation relationship detection.
 - The index records which embedding model built it, and `search`/`ask`
   always embed queries with that model. Changing `EMBEDDING_MODEL` takes

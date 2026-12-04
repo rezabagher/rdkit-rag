@@ -96,9 +96,17 @@ class Retriever:
         # even match). Prefer the model recorded in the index metadata over
         # the current EMBEDDING_MODEL setting.
         if self._embedding_service is None:
-            metadata = load_metadata(self.config.metadata_path)
-            model_name = metadata.embedding_model if metadata else self.config.embedding_model
-            self._embedding_service = EmbeddingService(model_name)
+            self._embedding_service = EmbeddingService(self.embedding_model_name())
+        return self._embedding_service
+
+    def embedding_model_name(self) -> str:
+        """The model the index was built with (or the configured one)."""
+        metadata = load_metadata(self.config.metadata_path)
+        return metadata.embedding_model if metadata else self.config.embedding_model
+
+    @property
+    def loaded_embedding_service(self) -> EmbeddingService | None:
+        """The embedding service, if it has been created already."""
         return self._embedding_service
 
     @property
