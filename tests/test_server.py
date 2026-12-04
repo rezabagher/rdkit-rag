@@ -1,4 +1,6 @@
 import os
+import socket
+import socketserver
 import threading
 import urllib.error
 import urllib.request
@@ -13,6 +15,7 @@ from rdkit_rag.retriever import EmptyIndexError, Retriever, SearchResult
 from rdkit_rag.server import (
     SearchClient,
     SearchService,
+    ServerUnavailableError,
     connect,
     make_server,
     result_from_dict,
@@ -183,3 +186,77 @@ def test_the_client_ignores_proxy_settings(running, monkeypatch):
     client = connect(config)
     assert client is not None
     assert client.search("findSSSR", 1, "keyword")
+
+
+def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
+    request = urllib.request.Request(url + "/search", data=body, headers=headers)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(request, timeout=5) as response:
+            return response.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+JSON = {"Content-Type": "application/json"}
+
+
+@pytest.mark.parametrize(
+    "body, headers, status",
+    [
+        (b'{"query": "rings"}', JSON, 200),
+        (b'{"query": "rings", "top_k": 0}', JSON, 400),
+        (b'{"query": "rings", "top_k": -1}', JSON, 400),
+        (b'["rings"]', JSON, 400),
+        (b"not json", JSON, 400),
+        # What a web page can send without a CORS preflight.
+        (b'{"query": "rings"}', {"Content-Type": "text/plain"}, 415),
+        (b'{"query": "rings"}', {**JSON, "Origin": "https://example.com"}, 403),
+    ],
+)
+def test_bad_and_cross_origin_requests_are_refused(running, body, headers, status):
+    config, _, _ = running
+    assert _post(config.server_url, body, headers) == status
+
+
+def test_an_idle_connection_does_not_block_other_clients(running):
+    config, _, _ = running
+    port = int(config.server_url.rsplit(":", 1)[1])
+    with socket.create_connection(("127.0.0.1", port)) as idle:
+        idle.sendall(b"POST /search HTTP/1.1\r\nHost: 127.0.0.1\r\n")  # never finished
+        client = connect(config)
+        assert client is not None
+        assert client.search("findSSSR", 1, "keyword")
+
+
+class _OtherService(socketserver.BaseRequestHandler):
+    """Something else listening on the port."""
+
+    reply = b""
+
+    def handle(self):
+        self.request.recv(65536)
+        self.request.sendall(self.reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        b"SSH-2.0-OpenSSH_9.6\r\n",
+        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]",
+        b'HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{"data_dir": 1}',
+        b"HTTP/1.1 500 Oops\r\nContent-Length: 5\r\n\r\nhello",
+    ],
+)
+def test_another_program_on_the_port_counts_as_no_server(tmp_path: Path, reply):
+    handler = type("Handler", (_OtherService,), {"reply": reply})
+    with socketserver.TCPServer(("127.0.0.1", 0), handler) as other:
+        thread = threading.Thread(target=other.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+        url = server_url(other.server_address[1])
+        try:
+            assert connect(Config(data_dir=tmp_path, server_url=url)) is None
+            with pytest.raises(ServerUnavailableError):
+                SearchClient(url).search("rings")
+        finally:
+            other.shutdown()

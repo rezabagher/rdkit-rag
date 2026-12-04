@@ -128,7 +128,7 @@ def search(
     config = get_config()
     try:
         results = _Searcher(config).search(query, top_k=top_k, mode=mode.value)
-    except (EmptyIndexError, CorruptIndexError) as e:
+    except (EmptyIndexError, CorruptIndexError, ValueError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
@@ -195,7 +195,7 @@ def ask(
         result = answer_question(
             question, _Searcher(config), ollama_client, top_k=top_k, mode=mode.value
         )
-    except (EmptyIndexError, CorruptIndexError, OllamaRequestError) as e:
+    except (EmptyIndexError, CorruptIndexError, OllamaRequestError, ValueError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
@@ -228,16 +228,19 @@ def serve(
     """
     config = get_config()
     service = SearchService(config)
-    typer.echo("Loading the index and the embedding model...")
-    try:
-        chunks = service.warm_up()
-    except (EmptyIndexError, CorruptIndexError) as e:
-        typer.secho(str(e), fg=typer.colors.RED)
-        raise typer.Exit(code=1)
+    # Take the port first, so a second server fails before the slow load.
+    # Requests wait until serve_forever() starts.
     try:
         server = make_server(service, port)
     except OSError as e:
         typer.secho(f"Cannot listen on port {port}: {e}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    typer.echo("Loading the index and the embedding model...")
+    try:
+        chunks = service.warm_up()
+    except (EmptyIndexError, CorruptIndexError) as e:
+        server.server_close()
+        typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
     url = make_server_url(server.server_address[1])

@@ -6,18 +6,22 @@ first spends ~4 s importing PyTorch and loading the embedding model.
 127.0.0.1. `search` and `ask` use a running server automatically and fall
 back to searching in-process when there is none.
 
-The server only listens on the loopback interface, handles one request at a
-time, and reloads the index when its files change (after `rdkit-rag index`).
+The server only listens on the loopback interface and only answers
+JSON requests addressed to 127.0.0.1 or localhost without an Origin header,
+so web pages open in a browser can't use it. Searches run one at a time; the
+index is reloaded when its files change (after `rdkit-rag index`).
 """
 
 from __future__ import annotations
 
+import http.client
 import json
+import threading
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -36,6 +40,10 @@ _LOCAL_NAMES = ("127.0.0.1", "localhost")
 # server is up; the health check must not slow down a run without a server.
 HEALTH_TIMEOUT = 0.5
 SEARCH_TIMEOUT = 60.0
+# A connection that sends nothing for this long is closed.
+REQUEST_TIMEOUT = 5.0
+MAX_REQUEST_BYTES = 64 * 1024
+MAX_TOP_K = 1000
 
 # Errors that are sent back to the client and raised there again.
 _ERRORS: dict[str, type[Exception]] = {
@@ -89,6 +97,8 @@ class SearchService:
         self._make_retriever = make_retriever
         self._signature = _index_signature(config)
         self.retriever = make_retriever(config)
+        # Connections are handled in threads, searches one at a time.
+        self._lock = threading.Lock()
 
     def _reload_if_changed(self) -> None:
         signature = _index_signature(self.config)
@@ -109,12 +119,15 @@ class SearchService:
         return len(chunks)
 
     def search(self, query: str, top_k: int, mode: str) -> list[SearchResult]:
-        self._reload_if_changed()
-        return self.retriever.search(query, top_k=top_k, mode=mode)
+        with self._lock:
+            self._reload_if_changed()
+            return self.retriever.search(query, top_k=top_k, mode=mode)
 
 
 def _handler(service: SearchService, quiet: bool) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        timeout = REQUEST_TIMEOUT
+
         def _send(self, status: int, payload: dict[str, Any]) -> None:
             body = json.dumps(payload).encode("utf-8")
             self.send_response(status)
@@ -124,8 +137,10 @@ def _handler(service: SearchService, quiet: bool) -> type[BaseHTTPRequestHandler
             self.wfile.write(body)
 
         def _is_local(self) -> bool:
+            """Refuse requests from web pages: those addressed to another
+            host name (DNS rebinding) or sent with an Origin header."""
             host = self.headers.get("Host", "").rsplit(":", 1)[0]
-            if host in _LOCAL_NAMES:
+            if host in _LOCAL_NAMES and "Origin" not in self.headers:
                 return True
             self._send(403, {"error": "Only local requests are served"})
             return False
@@ -144,13 +159,22 @@ def _handler(service: SearchService, quiet: bool) -> type[BaseHTTPRequestHandler
             if self.path != "/search":
                 self._send(404, {"error": f"Unknown path {self.path}"})
                 return
+            # A JSON content type can't be sent by a web page without a CORS
+            # preflight, which this server never answers.
+            if self.headers.get_content_type() != "application/json":
+                self._send(415, {"error": "Expected Content-Type: application/json"})
+                return
             try:
-                length = int(self.headers.get("Content-Length", "0"))
+                length = int(self.headers.get("Content-Length", ""))
+                if not 0 < length <= MAX_REQUEST_BYTES:
+                    raise ValueError(f"Content-Length must be 1-{MAX_REQUEST_BYTES}")
                 request = json.loads(self.rfile.read(length))
                 query = str(request["query"])
                 top_k = int(request.get("top_k", 8))
                 mode = str(request.get("mode", "hybrid"))
-            except (ValueError, KeyError, TypeError) as e:
+                if not 1 <= top_k <= MAX_TOP_K:
+                    raise ValueError(f"top_k must be 1-{MAX_TOP_K}")
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
                 self._send(400, {"error": f"Bad request: {e}", "type": "ValueError"})
                 return
 
@@ -172,8 +196,11 @@ def _handler(service: SearchService, quiet: bool) -> type[BaseHTTPRequestHandler
 
 
 def make_server(service: SearchService, port: int = DEFAULT_PORT, quiet: bool = False):
-    """An HTTP server on 127.0.0.1 (port 0 picks a free port)."""
-    return HTTPServer((HOST, port), _handler(service, quiet))
+    """An HTTP server on 127.0.0.1 (port 0 picks a free port). Each
+    connection gets a thread, so an idle one can't block the others."""
+    server = ThreadingHTTPServer((HOST, port), _handler(service, quiet))
+    server.daemon_threads = True
+    return server
 
 
 class SearchClient:
@@ -191,16 +218,20 @@ class SearchClient:
         request = urllib.request.Request(
             self.url + path, data=data, headers={"Content-Type": "application/json"}
         )
+        # Anything that isn't an rdkit-rag server answering with a JSON
+        # object counts as no server.
+        unavailable = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError)
         try:
-            with self._opener.open(request, timeout=timeout) as response:
-                return response.status, json.loads(response.read())
-        except urllib.error.HTTPError as e:
             try:
-                return e.code, json.loads(e.read())
-            except ValueError:
-                return e.code, {"error": str(e)}
-        except (urllib.error.URLError, OSError, ValueError) as e:
+                with self._opener.open(request, timeout=timeout) as response:
+                    status, body = response.status, json.loads(response.read())
+            except urllib.error.HTTPError as e:
+                status, body = e.code, json.loads(e.read())
+        except unavailable as e:
             raise ServerUnavailableError(f"No search server at {self.url}: {e}") from e
+        if not isinstance(body, dict):
+            raise ServerUnavailableError(f"No search server at {self.url}: unexpected reply")
+        return status, body
 
     def data_dir(self) -> str | None:
         """The server's index directory, or None if no server answers."""
@@ -208,15 +239,19 @@ class SearchClient:
             status, payload = self._request("/health", None, HEALTH_TIMEOUT)
         except ServerUnavailableError:
             return None
-        return payload.get("data_dir") if status == 200 else None
+        data_dir = payload.get("data_dir")
+        return data_dir if status == 200 and isinstance(data_dir, str) else None
 
     def search(self, query: str, top_k: int = 8, mode: str = "hybrid") -> list[SearchResult]:
         payload = {"query": query, "top_k": top_k, "mode": mode}
         status, response = self._request("/search", payload, SEARCH_TIMEOUT)
         if status != 200:
             error = _ERRORS.get(response.get("type", ""), ServerUnavailableError)
-            raise error(response.get("error", f"Search server returned HTTP {status}"))
-        return [result_from_dict(r) for r in response["results"]]
+            raise error(str(response.get("error", f"Search server returned HTTP {status}")))
+        try:
+            return [result_from_dict(r) for r in response["results"]]
+        except (KeyError, TypeError, ValueError) as e:
+            raise ServerUnavailableError(f"Unexpected reply from {self.url}: {e}") from e
 
 
 def server_url(port: int) -> str:
