@@ -1,4 +1,4 @@
-"""CLI entrypoints for rdkit-rag: index, search, ask, eval."""
+"""CLI entrypoints for rdkit-rag: index, search, ask, serve, eval."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import typer
 
 from .answering import answer_question, describe_pair
-from .config import get_config
+from .config import Config, get_config
 from .evaluation import (
     QuestionSetError,
     default_questions_path,
@@ -26,7 +26,9 @@ from .ollama_client import (
     OllamaRequestError,
     OllamaUnavailableError,
 )
-from .retriever import CorruptIndexError, EmptyIndexError, Retriever
+from .retriever import CorruptIndexError, EmptyIndexError, Retriever, SearchResult
+from .server import DEFAULT_PORT, SearchService, ServerUnavailableError, connect, make_server
+from .server import server_url as make_server_url
 from .store import load_metadata
 
 
@@ -53,6 +55,23 @@ def _describe_score(result) -> str:
         ranks.append(f"defines {result.linked_from}")
     suffix = f"  ({', '.join(ranks)})" if ranks else ""
     return f"Score: {result.score:.4g}{suffix}"
+
+
+class _Searcher:
+    """Searches through a running `rdkit-rag serve` if there is one for this
+    index, otherwise in this process."""
+
+    def __init__(self, config: Config):
+        self.config = config
+
+    def search(self, query: str, top_k: int = 8, mode: str = "hybrid") -> list[SearchResult]:
+        client = connect(self.config)
+        if client is not None:
+            try:
+                return client.search(query, top_k=top_k, mode=mode)
+            except ServerUnavailableError:
+                pass  # the server went away: search here instead
+        return Retriever(self.config).search(query, top_k=top_k, mode=mode)
 
 
 app = typer.Typer(
@@ -107,10 +126,9 @@ def search(
 ) -> None:
     """Search the indexed repository with a natural-language query."""
     config = get_config()
-    retriever = Retriever(config)
     try:
-        results = retriever.search(query, top_k=top_k, mode=mode.value)
-    except (EmptyIndexError, CorruptIndexError) as e:
+        results = _Searcher(config).search(query, top_k=top_k, mode=mode.value)
+    except (EmptyIndexError, CorruptIndexError, ValueError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
@@ -173,10 +191,11 @@ def ask(
         typer.echo(f"or pull it with: ollama pull {config.ollama_model}")
         raise typer.Exit(code=1)
 
-    retriever = Retriever(config)
     try:
-        result = answer_question(question, retriever, ollama_client, top_k=top_k, mode=mode.value)
-    except (EmptyIndexError, CorruptIndexError, OllamaRequestError) as e:
+        result = answer_question(
+            question, _Searcher(config), ollama_client, top_k=top_k, mode=mode.value
+        )
+    except (EmptyIndexError, CorruptIndexError, OllamaRequestError, ValueError) as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
@@ -194,6 +213,47 @@ def ask(
     typer.echo()
     for i, source in enumerate(result.sources, start=1):
         typer.echo(f"{i}. {source}")
+
+
+@app.command()
+def serve(
+    port: int = typer.Option(
+        DEFAULT_PORT, "--port", min=0, max=65535, help="Port on 127.0.0.1 to listen on."
+    ),
+) -> None:
+    """Keep the index and embedding model loaded for fast search and ask.
+
+    While the server runs, `search` and `ask` use it automatically and skip
+    the ~5 s start-up of loading the embedding model.
+    """
+    config = get_config()
+    service = SearchService(config)
+    # Take the port first, so a second server fails before the slow load.
+    # Requests wait until serve_forever() starts.
+    try:
+        server = make_server(service, port)
+    except OSError as e:
+        typer.secho(f"Cannot listen on port {port}: {e}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    typer.echo("Loading the index and the embedding model...")
+    try:
+        chunks = service.warm_up()
+    except (EmptyIndexError, CorruptIndexError) as e:
+        server.server_close()
+        typer.secho(str(e), fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+
+    url = make_server_url(server.server_address[1])
+    typer.echo(f"Serving {chunks:,} chunks from {config.data_dir.resolve()}/ at {url}")
+    if port != DEFAULT_PORT:
+        typer.echo(f"Set RDKIT_RAG_SERVER={url} for search and ask to use it.")
+    typer.echo("Press Ctrl-C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        typer.echo()
+    finally:
+        server.server_close()
 
 
 class EvalMode(str, Enum):

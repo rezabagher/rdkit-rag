@@ -28,6 +28,11 @@ All notable changes to rdkit-rag are listed here. The format follows
 - `search` results and `ask` context show the Python names bound to C++
   code (`Python: GetSSSR`) and, for Boost.Python wrapper functions, the
   implementation they call (`Calls: findSSSR (Code/GraphMol/FindRings.cpp:...)`).
+- `rdkit-rag serve`: a local search server (127.0.0.1 only) that keeps the
+  index and embedding model loaded. `search` and `ask` use it automatically
+  while it runs, so a `search` takes about 0.5 s instead of 6 s; without a
+  server they search in-process as before. `RDKIT_RAG_SERVER` sets its URL
+  or turns it off.
 
 ### Fixed
 
