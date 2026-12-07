@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from .citations import Citation, check_citations
@@ -77,28 +77,62 @@ def _format_block(index: int, result: SearchResult) -> str:
     )
 
 
+def _first_lines(result: SearchResult, n: int) -> SearchResult:
+    """The result with its chunk cut to the first n lines, and its line range
+    shrunk to match: the model (and the citation check) must not be told it
+    saw lines that were cut off."""
+    chunk = result.chunk
+    lines = chunk.content.split("\n")[:n]
+    cut = chunk.model_copy(
+        update={"content": "\n".join(lines), "end_line": chunk.start_line + len(lines) - 1}
+    )
+    return replace(result, chunk=cut)
+
+
+def _shortened(index: int, result: SearchResult, budget: int) -> SearchResult | None:
+    """The result cut to as many whole lines as fit in budget characters, or
+    None if not even the first line fits."""
+    low, high = 0, result.chunk.content.count("\n") + 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        if len(_format_block(index, _first_lines(result, middle))) <= budget:
+            low = middle
+        else:
+            high = middle - 1
+    return _first_lines(result, low) if low > 0 else None
+
+
 def select_context(
     results: list[SearchResult], max_chars: int = MAX_CONTEXT_CHARS
 ) -> tuple[str, list[SearchResult]]:
     """Build the context string and return it together with the results that
     actually made it into the context (so cited sources match what the model
-    saw). Higher-ranked results win; the last one that doesn't fit is
-    truncated if a useful amount of it fits, and everything after is dropped.
+    saw). Higher-ranked results win; the last one that doesn't fit is cut to
+    the lines that fit if that is a useful amount, and everything after is
+    dropped. A cut result is returned with its shortened line range.
     """
     separator = "\n"
     parts: list[str] = []
     included: list[SearchResult] = []
     used = 0
     for result in results:
-        block = _format_block(len(parts) + 1, result)
+        index = len(parts) + 1
+        block = _format_block(index, result)
         sep_len = len(separator) if parts else 0
         remaining = max_chars - used - sep_len
         if len(block) > remaining:
             budget = remaining - len(_TRUNCATION_MARKER)
             if budget >= _MIN_TRUNCATED_BLOCK_CHARS or (not parts and budget > 0):
-                # Always keep at least part of the top-ranked result.
-                parts.append(block[:budget] + _TRUNCATION_MARKER)
-                included.append(result)
+                shortened = _shortened(index, result, budget)
+                if shortened is not None:
+                    parts.append(_format_block(index, shortened) + _TRUNCATION_MARKER)
+                    included.append(shortened)
+                elif not parts:
+                    # Always keep at least part of the top-ranked result,
+                    # even if not one whole line of it fits.
+                    first_line = _first_lines(result, 1)
+                    parts.append(_format_block(index, first_line)[:budget] + _TRUNCATION_MARKER)
+                    included.append(first_line)
             break
         parts.append(block)
         included.append(result)

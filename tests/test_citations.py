@@ -1,6 +1,6 @@
 import pytest
 
-from rdkit_rag.answering import CITATION_REMINDER, _format_block, answer_question
+from rdkit_rag.answering import CITATION_REMINDER, _format_block, answer_question, select_context
 from rdkit_rag.citations import CitationStatus, check_citations, describe_citations
 from rdkit_rag.models import Chunk
 from rdkit_rag.retriever import SearchResult
@@ -91,7 +91,7 @@ def test_description_of_the_check():
     assert describe_citations([]) == [("The answer cites no file:line locations.", True)]
     assert describe_citations(good) == [("The citation points to code the model was shown.", False)]
     assert describe_citations(bad) == [
-        ("1 of 2 citations point to code the model was not shown:", True),
+        ("1 of 2 citations do not clearly point to code the model was shown:", True),
         ("- Code/GraphMol/Kekulize.cpp:1-2 (file not in context)", True),
     ]
 
@@ -131,3 +131,85 @@ def test_the_model_is_shown_how_to_cite_each_source():
 
     assert "Cite as:\n[Code/GraphMol/FindRings.cpp:790-798]\n" in sent["context"]
     assert sent["question"] == "How are rings found?" + CITATION_REMINDER
+
+
+@pytest.mark.parametrize(
+    "answer, expected",
+    [
+        # Other ways models write line numbers.
+        (
+            "[Code/GraphMol/FindRings.cpp:L790-L798]",
+            [("Code/GraphMol/FindRings.cpp:790-798", SUPPORTED)],
+        ),
+        (
+            "Code/GraphMol/FindRings.cpp: 790-798",
+            [("Code/GraphMol/FindRings.cpp:790-798", SUPPORTED)],
+        ),
+        ("Code/GraphMol/FindRings.cpp#L792", [("Code/GraphMol/FindRings.cpp:792", SUPPORTED)]),
+        (
+            "Code/GraphMol/FindRings.cpp:790—798",
+            [("Code/GraphMol/FindRings.cpp:790-798", SUPPORTED)],
+        ),
+        # A numbered list item on the next line is not the end of a range.
+        ("see FindRings.cpp:792\n- 3 rings are found", [("FindRings.cpp:792", SUPPORTED)]),
+        # Host names with ports are not citations.
+        ("Ollama listens on ollama.example.com:11434 or rdkit.org:443", []),
+        # A leading dot directory is kept; a leading ./ is not.
+        ("[.github/bug.md:1-5]", [(".github/bug.md:1-5", SUPPORTED)]),
+        ("[./.github/bug.md:1-5]", [("./.github/bug.md:1-5", SUPPORTED)]),
+    ],
+)
+def test_more_citation_formats(answer, expected):
+    context = [*CONTEXT, _chunk(".github/bug.md", 1, 10)]
+    assert [(str(c), c.status) for c in check_citations(answer, context)] == expected
+
+
+def test_a_shortened_path_matching_several_files_is_ambiguous():
+    context = [
+        _chunk("Code/GraphMol/MolOps.cpp", 321, 326),
+        _chunk("Code/GraphMol/Wrap/MolOps.cpp", 321, 326),
+    ]
+    (short,) = check_citations("[MolOps.cpp:321-326]", context)
+    (full,) = check_citations("[Code/GraphMol/MolOps.cpp:321-326]", context)
+
+    assert short.status is CitationStatus.AMBIGUOUS
+    assert full.status is SUPPORTED
+
+
+def test_a_single_unsupported_citation_is_described_in_the_singular():
+    (citation,) = check_citations("[Code/GraphMol/Kekulize.cpp:1-2]", CONTEXT)
+    assert describe_citations([citation])[0] == (
+        "The citation does not clearly point to code the model was shown:",
+        True,
+    )
+
+
+def test_a_truncated_source_only_counts_the_lines_the_model_saw():
+    chunk = Chunk(
+        id="long",
+        file_path="Code/GraphMol/MolOps.cpp",
+        language="C++",
+        symbol_name="sanitizeMol",
+        start_line=100,
+        end_line=399,
+        content="\n".join(f"line {n}" for n in range(100, 400)),
+    )
+    first = SearchResult(chunk=CONTEXT[0], score=1.0)
+    long = SearchResult(chunk=chunk, score=0.9)
+    limit = len(_format_block(1, first)) + 1 + 600
+
+    context, included = select_context([first, long], max_chars=limit)
+
+    assert len(context) <= limit
+    shown = included[1].chunk
+    assert shown.start_line == 100 and 100 < shown.end_line < 399
+    last_line = f"line {shown.end_line}"
+    assert context.endswith(f"{last_line}\n\n...[truncated]")
+    assert f"Cite as:\n[Code/GraphMol/MolOps.cpp:100-{shown.end_line}]" in context
+    assert f"line {shown.end_line + 1}" not in context
+    # Lines after the cut are not backed by the context.
+    seen = [r.chunk for r in included]
+    (later,) = check_citations(f"[Code/GraphMol/MolOps.cpp:{shown.end_line + 5}-399]", seen)
+    assert later.status is OTHER_LINES
+    (earlier,) = check_citations("[Code/GraphMol/MolOps.cpp:100-105]", seen)
+    assert earlier.status is SUPPORTED

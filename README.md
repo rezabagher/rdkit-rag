@@ -269,14 +269,17 @@ SOURCES USED
 
 CITATION CHECK
 
-1 of 2 citations point to code the model was not shown:
+1 of 2 citations do not clearly point to code the model was shown:
 - Code/GraphMol/Chirality.cpp:10-40 (file not in context)
 ```
 
 The citation check compares every `file:lines` reference in the answer with
 the chunks in the context. A citation of a file the model wasn't shown, or of
 lines outside the chunks it saw, is listed, since that part of the answer
-can't have come from the retrieved code. With `qwen3:1.7b` on the 30
+can't have come from the retrieved code. So is a shortened path such as
+`MolOps.cpp` that fits several files in the context. When the last source is
+cut to fit the context, its line range is shortened to the lines the model
+was actually shown. With `qwen3:1.7b` on the 30
 built-in concept questions, 21 answers cited code and 35 of their 39
 citations pointed to code the model was shown.
 

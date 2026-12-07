@@ -14,16 +14,24 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .models import Chunk
+from .scanner import SUPPORTED_EXTENSIONS
 
-# path/with.ext:12 or path/with.ext:12-40, inside [..] or `..` or bare. The
-# path must have an extension, so "localhost:11434" doesn't count.
-_CITATION_RE = re.compile(r"((?:[\w.+-]+/)*[\w+-][\w.+-]*\.[A-Za-z]\w*):(\d+)(?:\s*[-–]\s*(\d+))?")
+# path/with.ext:12 or path/with.ext:12-40, inside [..] or `..` or bare, also
+# as "file.cpp: 12-40", "file.cpp:L12-L40" and "file.cpp#L12". Only spaces
+# and tabs may surround the dash: a line break followed by a numbered list
+# item is not a range.
+_CITATION_RE = re.compile(
+    r"((?:[\w.+-]+/)*[\w+-][\w.+-]*(\.[A-Za-z]\w*))"
+    r"(?::[ \t]?|#)L?(\d+)(?:[ \t]*[-–—][ \t]*L?(\d+))?"
+)
 
 
 class CitationStatus(str, Enum):
     SUPPORTED = "supported"  # the lines overlap a chunk in the context
     LINES_NOT_IN_CONTEXT = "lines not in context"  # right file, other lines
     FILE_NOT_IN_CONTEXT = "file not in context"
+    # A shortened path (MolOps.cpp) that fits several files in the context.
+    AMBIGUOUS = "matches several files in context"
 
 
 @dataclass(frozen=True)
@@ -42,13 +50,28 @@ class Citation:
         return f"{self.file_path}:{lines}"
 
 
-def _same_file(cited: str, path: str) -> bool:
-    """The cited path is the chunk's path, or its end (the model dropped
-    leading directories: FindRings.cpp for Code/GraphMol/FindRings.cpp).
-    Case is ignored: models sometimes write paths in capitals."""
-    cited = cited.lstrip("./").lower()
-    path = path.lower()
-    return path == cited or path.endswith("/" + cited)
+def _looks_like_source(path: str, extension: str) -> bool:
+    """A file path rather than a host name with a port (rdkit.org:443): it
+    has a directory, or the extension of a file type that is indexed."""
+    return "/" in path or extension.lower() in SUPPORTED_EXTENSIONS
+
+
+def _normalize(cited: str) -> str:
+    while cited.startswith("./"):
+        cited = cited[2:]
+    return cited.lstrip("/").lower()
+
+
+def _matching_chunks(cited: str, chunks: list[Chunk]) -> list[Chunk]:
+    """Chunks of the cited file: an exact path, or else every file whose
+    path ends with it (the model dropped leading directories: FindRings.cpp
+    for Code/GraphMol/FindRings.cpp). Case is ignored: models sometimes
+    write paths in capitals."""
+    cited = _normalize(cited)
+    exact = [c for c in chunks if c.file_path.lower() == cited]
+    if exact:
+        return exact
+    return [c for c in chunks if c.file_path.lower().endswith("/" + cited)]
 
 
 def check_citations(answer: str, context_chunks: list[Chunk]) -> list[Citation]:
@@ -57,18 +80,22 @@ def check_citations(answer: str, context_chunks: list[Chunk]) -> list[Citation]:
     citations: list[Citation] = []
     seen: set[tuple[str, int, int]] = set()
     for match in _CITATION_RE.finditer(answer):
-        path = match.group(1)
-        start = int(match.group(2))
-        end = int(match.group(3) or start)
+        path, extension = match.group(1), match.group(2)
+        if not _looks_like_source(path, extension):
+            continue
+        start = int(match.group(3))
+        end = int(match.group(4) or start)
         if end < start:
             start, end = end, start
         if (path, start, end) in seen:
             continue
         seen.add((path, start, end))
 
-        same_file = [c for c in context_chunks if _same_file(path, c.file_path)]
+        same_file = _matching_chunks(path, context_chunks)
         if not same_file:
             status = CitationStatus.FILE_NOT_IN_CONTEXT
+        elif len({c.file_path for c in same_file}) > 1:
+            status = CitationStatus.AMBIGUOUS
         elif any(c.start_line <= end and start <= c.end_line for c in same_file):
             status = CitationStatus.SUPPORTED
         else:
@@ -87,12 +114,13 @@ def describe_citations(citations: list[Citation]) -> list[tuple[str, bool]]:
         if len(citations) == 1:
             return [("The citation points to code the model was shown.", False)]
         return [(f"All {len(citations)} citations point to code the model was shown.", False)]
-    lines = [
-        (
-            f"{len(unsupported)} of {len(citations)} citations point to code the "
-            "model was not shown:",
-            True,
+    if len(citations) == 1:
+        summary = "The citation does not clearly point to code the model was shown:"
+    else:
+        summary = (
+            f"{len(unsupported)} of {len(citations)} citations do not clearly point to "
+            "code the model was shown:"
         )
-    ]
+    lines = [(summary, True)]
     lines += [(f"- {c} ({c.status.value})", True) for c in unsupported]
     return lines

@@ -17,7 +17,7 @@ measure first, then improve retrieval, then deepen code understanding.
   plus 18 held-out questions
 - Definition links: hybrid search follows code names in the top docs and
   headers to the code that defines them
-- 176 unit tests, no model download needed to run them
+- 187 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
