@@ -9,6 +9,7 @@ from pathlib import Path
 import typer
 
 from .answering import answer_question, describe_pair
+from .citations import describe_citations
 from .config import Config, get_config
 from .evaluation import (
     QuestionSetError,
@@ -213,6 +214,11 @@ def ask(
     typer.echo()
     for i, source in enumerate(result.sources, start=1):
         typer.echo(f"{i}. {source}")
+    typer.echo()
+    typer.echo("CITATION CHECK")
+    typer.echo()
+    for line, problem in describe_citations(result.citations):
+        typer.secho(line, fg=typer.colors.YELLOW if problem else None)
 
 
 @app.command()

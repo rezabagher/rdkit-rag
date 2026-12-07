@@ -17,7 +17,7 @@ measure first, then improve retrieval, then deepen code understanding.
   plus 18 held-out questions
 - Definition links: hybrid search follows code names in the top docs and
   headers to the code that defines them
-- 164 unit tests, no model download needed to run them
+- 176 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
@@ -97,8 +97,12 @@ with qwen3:1.7b.
   runs. A `search` command takes 0.5 s instead of 5.7 s (the search itself
   0.05 s), and the server reloads the index after `rdkit-rag index`.
 - [ ] **Streaming answers** from Ollama.
-- [ ] **Citation check**: verify every `[file:start-end]` in an answer refers to
-  a chunk that was actually in the context.
+- [x] **Citation check**: `ask` compares every `file:lines` in the answer
+  with the chunks in the context and lists citations of code the model was
+  not shown. `qwen3:1.7b` never cited until each source showed the citation
+  to copy and the question repeated the instruction. On the 30 concept
+  questions, 21 answers now cite (0 before); 35 of 39 citations point to code
+  in the context, and the other 4 (lines the model was not shown) are flagged.
 
 ## Later / optional
 
