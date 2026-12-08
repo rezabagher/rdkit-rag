@@ -1,8 +1,9 @@
-"""CLI entrypoints for rdkit-rag: index, search, ask, serve, eval."""
+"""CLI entrypoints for rdkit-rag: index, describe, search, ask, serve, eval."""
 
 from __future__ import annotations
 
 import json
+import time
 from enum import Enum
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import typer
 from .answering import answer_question, describe_pair
 from .citations import describe_citations
 from .config import Config, get_config
+from .descriptions import available_descriptions, chunks_to_describe, generate_descriptions
 from .evaluation import (
     QuestionSetError,
     default_questions_path,
@@ -30,7 +32,7 @@ from .ollama_client import (
 from .retriever import CorruptIndexError, EmptyIndexError, Retriever, SearchResult
 from .server import DEFAULT_PORT, SearchService, ServerUnavailableError, connect, make_server
 from .server import server_url as make_server_url
-from .store import load_metadata
+from .store import load_chunks, load_metadata
 
 
 class SearchMode(str, Enum):
@@ -108,6 +110,8 @@ def index(
     typer.echo(f"Files scanned: {result.files_scanned}")
     typer.echo(f"Files indexed: {result.files_indexed}")
     typer.echo(f"Chunks: {result.chunks_created:,}")
+    if config.use_descriptions:
+        typer.echo(f"With descriptions: {result.chunks_described:,}")
     if result.full_rebuild:
         typer.echo(f"Full rebuild: {result.chunks_embedded:,} chunks embedded")
     else:
@@ -117,6 +121,100 @@ def index(
         )
     typer.echo(f"Embedding model: {result.embedding_model}")
     typer.echo(f"Index location: {result.data_dir}/")
+
+
+def _available_ollama(config: Config, model: str) -> OllamaClient:
+    """A client for the model, or exit with advice if Ollama is down or the
+    model isn't installed."""
+    ollama_client = OllamaClient(model=model, host=config.ollama_host)
+    try:
+        ollama_client.check_available()
+    except OllamaUnavailableError as e:
+        typer.secho("Ollama is not available.", fg=typer.colors.RED)
+        typer.echo()
+        typer.echo(str(e))
+        typer.echo()
+        typer.echo("Make sure Ollama is installed and running (e.g. 'ollama serve').")
+        typer.echo(f"OLLAMA_HOST={config.ollama_host}")
+        raise typer.Exit(code=1)
+    except OllamaModelNotFoundError as e:
+        typer.secho(str(e), fg=typer.colors.RED)
+        typer.echo()
+        typer.echo("Set OLLAMA_MODEL (e.g. in .env) to one of the installed models,")
+        typer.echo(f"or pull it with: ollama pull {model}")
+        raise typer.Exit(code=1)
+    return ollama_client
+
+
+@app.command()
+def describe(
+    model: str | None = typer.Option(
+        None, "--model", help="Ollama model to write with (default: OLLAMA_MODEL)."
+    ),
+    limit: int | None = typer.Option(
+        None, "--limit", min=1, help="Describe at most this many chunks, e.g. for a try."
+    ),
+) -> None:
+    """Describe code that has no description yet, with the local Ollama model.
+
+    rdkit-rag ships descriptions for the RDKit code they were written for,
+    so this is only needed for newer code (or another repository). It can be
+    stopped at any time and continues where it stopped. Run `rdkit-rag index`
+    afterwards to embed the new descriptions.
+    """
+    config = get_config()
+    try:
+        chunks = load_chunks(config.chunks_path)
+    except (OSError, ValueError) as e:
+        typer.secho(f"Could not read the index: {e}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    if not chunks:
+        typer.secho("No index yet: run `rdkit-rag index <repo>` first.", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    if not config.use_descriptions:
+        typer.secho(
+            "RDKIT_RAG_DESCRIPTIONS is off: `index` will not use these descriptions.",
+            fg=typer.colors.YELLOW,
+        )
+
+    todo = chunks_to_describe(chunks, available_descriptions(config))
+    if not todo:
+        typer.echo("Every implementation chunk already has a description.")
+        return
+    total = len(todo)
+    if limit is not None:
+        todo = todo[:limit]
+
+    model = model or config.ollama_model
+    ollama_client = _available_ollama(config, model)
+    typer.echo(f"{total:,} chunks have no description; describing {len(todo):,} with {model}.")
+    typer.echo(f"Writing to {config.descriptions_path} (safe to stop and run again).")
+
+    start = time.perf_counter()
+
+    def progress(done: int) -> None:
+        if done % 25 and done != len(todo):
+            return
+        rate = (time.perf_counter() - start) / done
+        left = (len(todo) - done) * rate / 60
+        typer.echo(f"{done:,}/{len(todo):,}  {rate:.1f} s each, about {left:.0f} min left")
+
+    try:
+        written = generate_descriptions(todo, ollama_client, config.descriptions_path, progress)
+    except OllamaRequestError as e:
+        typer.secho(str(e), fg=typer.colors.RED)
+        typer.echo("The descriptions written so far are kept; run `describe` again to continue.")
+        raise typer.Exit(code=1)
+    except KeyboardInterrupt:
+        typer.echo()
+        typer.echo("Stopped. The descriptions written so far are kept.")
+        raise typer.Exit(code=130)
+
+    typer.echo()
+    typer.echo(f"Wrote {written:,} descriptions.")
+    metadata = load_metadata(config.metadata_path)
+    repo = metadata.repository_path if metadata else "<repo>"
+    typer.echo(f"Embed them with: rdkit-rag index {repo}")
 
 
 @app.command()
@@ -173,24 +271,7 @@ def ask(
 ) -> None:
     """Answer a question about the repository using retrieved code + Ollama."""
     config = get_config()
-    ollama_client = OllamaClient(model=config.ollama_model, host=config.ollama_host)
-
-    try:
-        ollama_client.check_available()
-    except OllamaUnavailableError as e:
-        typer.secho("Ollama is not available.", fg=typer.colors.RED)
-        typer.echo()
-        typer.echo(str(e))
-        typer.echo()
-        typer.echo("Make sure Ollama is installed and running (e.g. 'ollama serve').")
-        typer.echo(f"OLLAMA_HOST={config.ollama_host}")
-        raise typer.Exit(code=1)
-    except OllamaModelNotFoundError as e:
-        typer.secho(str(e), fg=typer.colors.RED)
-        typer.echo()
-        typer.echo("Set OLLAMA_MODEL (e.g. in .env) to one of the installed models,")
-        typer.echo(f"or pull it with: ollama pull {config.ollama_model}")
-        raise typer.Exit(code=1)
+    ollama_client = _available_ollama(config, config.ollama_model)
 
     try:
         result = answer_question(

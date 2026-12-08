@@ -18,6 +18,7 @@ import numpy as np
 
 from .chunker import chunk_file
 from .config import Config
+from .descriptions import available_descriptions, with_descriptions
 from .embeddings import EmbeddingService, build_contextual_text
 from .keyword import KeywordIndex
 from .models import Chunk
@@ -45,6 +46,8 @@ class IndexResult:
     chunks_created: int
     chunks_embedded: int
     chunks_reused: int
+    # Implementation chunks embedded with a plain-English description.
+    chunks_described: int
     # True when no previous embeddings could be reused (first run, --force,
     # a different embedding model, or an unreadable old index).
     full_rebuild: bool
@@ -55,8 +58,10 @@ class IndexResult:
 
 def embedding_key(text: str) -> str:
     """Cache key for an embedded text. The text already contains the file
-    path, symbol, line range and content (see build_contextual_text), so equal
-    keys mean the embedding would be identical."""
+    path, symbol, line range, description and content (see
+    build_contextual_text), so equal keys mean the embedding would be
+    identical: a chunk whose description was added, changed or removed is
+    embedded again."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -114,6 +119,8 @@ def run_index(
         if file_chunks:
             files_indexed += 1
             all_chunks.extend(file_chunks)
+    all_chunks = with_descriptions(all_chunks, available_descriptions(config))
+    chunks_described = sum(chunk.description is not None for chunk in all_chunks)
 
     cache = {} if force else _reusable_embeddings(config)
 
@@ -150,6 +157,7 @@ def run_index(
         config.embedding_model,
         repository_commit=commit,
         chunks_reused=chunks_reused,
+        chunks_described=chunks_described,
     )
     save_metadata(metadata, config.metadata_path)
 
@@ -160,6 +168,7 @@ def run_index(
         chunks_created=len(all_chunks),
         chunks_embedded=len(missing),
         chunks_reused=chunks_reused,
+        chunks_described=chunks_described,
         full_rebuild=not cache,
         embedding_model=config.embedding_model,
         repository_commit=commit,

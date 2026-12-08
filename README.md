@@ -31,7 +31,7 @@ flowchart TD
         repo[("RDKit repository")]
         scan["Scanner<br/>.py, .cpp/.cc/.cxx/.h/.hpp, .md/.rst<br/>skips git-ignored, binary and over-1-MB files"]
         chunk["Chunker<br/>Python: ast functions and classes<br/>C/C++: signature + brace matching<br/>docs: sections; fallback: line windows"]
-        ctx["Contextual text<br/>file, language, symbol, line range + content"]
+        ctx["Contextual text<br/>file, language, symbol, line range,<br/>plain-English description (code only) + content"]
         cache{"Same text embedded<br/>in the previous index?<br/>(SHA-256 of the text)"}
         reuse["Reuse the stored vector"]
         embed["Embed with sentence-transformers<br/>(BGE, new or changed chunks only)"]
@@ -176,6 +176,38 @@ rdkit-rag index /path/to/rdkit --force
 ```
 
 Changing `EMBEDDING_MODEL` triggers a full re-embed automatically.
+
+#### Descriptions of the code
+
+Questions use chemistry words ("octanol-water partition coefficient"), the
+code uses identifiers (`MolLogP`), so meaning-based search often misses the
+code that answers a question. `index` therefore embeds each implementation
+chunk (C++ and Python code, not headers, docs or tests) together with a
+one- or two-sentence plain-English description of what it does. The
+descriptions only change what is embedded: search results, the keyword
+index and the context `ask` sends to the model show the code itself.
+
+rdkit-rag ships descriptions for 12,115 chunks of RDKit commit `ce08c344e`,
+written by `qwen3:1.7b` (in `src/rdkit_rag/data/descriptions.jsonl.gz`,
+with the prompt in its first line), so they need no waiting and no LLM.
+Code that changed since that commit has no shipped description and is
+embedded without one. To describe it with your local Ollama model, then
+embed the new descriptions:
+
+```bash
+rdkit-rag describe            # about 1.5 s per chunk with qwen3:1.7b on a GTX 1650 Ti
+rdkit-rag index /path/to/rdkit
+```
+
+`describe` writes to `.data/descriptions.jsonl`, can be stopped at any time
+and continues where it stopped; `--limit 50` describes only 50 chunks, and
+`--model` picks another Ollama model. Descriptions are looked up by file,
+symbol and code (not line numbers), so they survive edits elsewhere in the
+file. Set `RDKIT_RAG_DESCRIPTIONS=off` to embed the code alone.
+
+Upgrading from an index built without descriptions: the next `index`
+re-embeds the ~12,000 described chunks once (about 11 minutes on a GTX 1650
+Ti) and reuses the rest.
 
 ### 2. Search (no LLM required)
 
@@ -337,8 +369,8 @@ model):
 
 | mode    | R@1  | R@5  | R@10 | MRR  | concept R@10 | identifier R@10 |
 |---------|------|------|------|------|--------------|-----------------|
-| hybrid  | 0.44 | 0.62 | 0.67 | 0.50 | 0.50         | 1.00            |
-| vector  | 0.18 | 0.40 | 0.44 | 0.26 | 0.23         | 0.87            |
+| hybrid  | 0.51 | 0.64 | 0.73 | 0.57 | 0.63         | 0.93            |
+| vector  | 0.31 | 0.56 | 0.64 | 0.41 | 0.53         | 0.87            |
 | keyword | 0.29 | 0.40 | 0.49 | 0.35 | 0.30         | 0.87            |
 
 Definition links (see [search](#2-search-no-llm-required)) raised hybrid
@@ -350,13 +382,23 @@ checked once on 18 new concept questions written afterwards
 There, definition links raised hybrid R@10 from 0.33 to 0.44 and MRR from
 0.11 to 0.32; the Python bindings raised MRR to 0.37, with R@10 unchanged.
 
+[Descriptions of the code](#descriptions-of-the-code) then raised hybrid
+MRR from 0.50 to 0.57 (concept R@10 0.50 to 0.63) and, on the held-out
+questions, MRR from 0.37 to 0.51 and R@10 from 0.44 to 0.67. On the held-out
+set 6 questions moved up and none down; on the built-in set 10 moved up and
+5 down, two of them out of the top 10 (`circular-fp`, and the identifier
+question `MaxMinPicker`, which fell from rank 4). Adding the descriptions to
+the keyword index as well helped the built-in questions more but lowered
+held-out MRR, so they are only embedded. These numbers are for
+`bge-base-en-v1.5`; the gain with the default `bge-small` has not been
+measured.
+
 ```bash
 rdkit-rag eval eval/heldout_questions.toml
 ```
 
-Concept questions are still the weak spot: half don't find the
-implementing code in the top 10, usually because the documentation that
-explains the concept never names the function.
+Concept questions are still the weak spot: about a third don't find the
+implementing code in the top 10.
 
 To evaluate another codebase, write a question set in the same format and
 pass its path: `rdkit-rag eval my_questions.toml`.
@@ -375,7 +417,11 @@ is required to run the suite.
 
 - No reranking step after hybrid retrieval. On the built-in benchmark,
   plain-English "how does X work" questions find the implementing code in
-  the top 10 half the time (identifier questions: 100%).
+  the top 10 about two thirds of the time (identifier questions: 14 of 15).
+- The shipped code descriptions were written by a small model
+  (`qwen3:1.7b`) and are sometimes vague or wrong (one calls MCS "molecular
+  connectivity search"). They only affect ranking, never what is shown as
+  code, but a wrong one can push a result down.
 - C/C++ chunking is heuristic (signature detection + brace counting), not a
   real parser. It handles typical function/method definitions well but can
   miss unusual formatting; it falls back to overlapping line-based chunks

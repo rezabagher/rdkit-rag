@@ -16,18 +16,20 @@ def build_contextual_text(chunk: Chunk) -> str:
 
     Raw source/documentation content alone is a weak embedding target, so
     each chunk is embedded together with a small header describing where it
-    came from. The *original* chunk.content is still stored separately in
-    the chunk metadata (chunks.jsonl) - this function only affects what gets
-    fed to the embedding model.
+    came from, and implementation code with its plain-English description
+    if it has one. The *original* chunk.content is still stored separately
+    in the chunk metadata (chunks.jsonl) - this function only affects what
+    gets fed to the embedding model.
     """
     label = "Symbol" if chunk.language in ("Python", "C++") else "Section"
     symbol_line = f"{label}: {chunk.symbol_name}\n" if chunk.symbol_name else ""
+    description = f"Description: {chunk.description}\n\n" if chunk.description else ""
     return (
         f"File: {chunk.file_path}\n"
         f"Language: {chunk.language}\n"
         f"{symbol_line}"
         f"Lines: {chunk.start_line}-{chunk.end_line}\n\n"
-        f"Content:\n\n{chunk.content}"
+        f"Content:\n\n{description}{chunk.content}"
     )
 
 

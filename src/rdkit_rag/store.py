@@ -30,6 +30,8 @@ class IndexMetadata(BaseModel):
     # Added with incremental indexing; defaults keep older metadata loadable.
     repository_commit: str | None = None
     chunks_reused: int = 0
+    # Chunks embedded with a plain-English description (descriptions.py).
+    chunks_described: int = 0
 
 
 @contextmanager
@@ -104,6 +106,7 @@ def make_metadata(
     embedding_model: str,
     repository_commit: str | None = None,
     chunks_reused: int = 0,
+    chunks_described: int = 0,
 ) -> IndexMetadata:
     return IndexMetadata(
         repository_path=str(repository_path.resolve()),
@@ -113,6 +116,7 @@ def make_metadata(
         indexed_at=datetime.now(UTC).isoformat(),
         repository_commit=repository_commit,
         chunks_reused=chunks_reused,
+        chunks_described=chunks_described,
     )
 
 

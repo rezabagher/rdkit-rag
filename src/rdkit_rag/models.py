@@ -17,6 +17,9 @@ class Chunk(BaseModel):
     start_line: int
     end_line: int
     content: str
+    # Plain-English summary embedded together with the code (see
+    # descriptions.py). Never shown as code or used for keyword search.
+    description: str | None = None
 
     @staticmethod
     def make_id(file_path: str, symbol_name: str | None, start_line: int, end_line: int) -> str:
