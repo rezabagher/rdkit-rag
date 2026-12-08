@@ -46,6 +46,14 @@ All notable changes to rdkit-rag are listed here. The format follows
   wrapper throws (`ValueErrorException`), and among same-named overloads the
   one in the file named after the function is preferred
   (`HasSubstructMatch` -> `SubstructMatch.cpp`, not `XQMol.cpp`).
+- Citation check: the same citation written two ways (`./code/...` and
+  `Code/...`) is counted once; a GitHub URL or `../` before the path no
+  longer makes a correct citation "file not in context"; and prose after a
+  one-line citation (`MolOps.cpp:150 - 3 passes`) is no longer read as a
+  line range. A top result cut before any of its code is not listed as a
+  source.
+- `ask` reports an error while connecting to Ollama as an Ollama error
+  instead of a raw exception.
 
 ## [0.1.0] - 2026-11-28
 

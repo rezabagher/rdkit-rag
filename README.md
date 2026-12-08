@@ -277,7 +277,9 @@ The citation check compares every `file:lines` reference in the answer with
 the chunks in the context. A citation of a file the model wasn't shown, or of
 lines outside the chunks it saw, is listed, since that part of the answer
 can't have come from the retrieved code. So is a shortened path such as
-`MolOps.cpp` that fits several files in the context. When the last source is
+`MolOps.cpp` that fits several files in the context. Paths written with a
+repository URL or `../` in front are matched to the indexed file, and line
+numbers can be written as `12-40`, `L12-L40` or `#L12`. When the last source is
 cut to fit the context, its line range is shortened to the lines the model
 was actually shown. With `qwen3:1.7b` on the 30
 built-in concept questions, 21 answers cited code and 35 of their 39
