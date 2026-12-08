@@ -33,6 +33,12 @@ All notable changes to rdkit-rag are listed here. The format follows
   while it runs, so a `search` takes about 0.5 s instead of 6 s; without a
   server they search in-process as before. `RDKIT_RAG_SERVER` sets its URL
   or turns it off.
+- `ask` checks the answer's citations: every `file:lines` reference is
+  compared with the chunks the model was given, and citations of files or
+  lines it was not shown are listed under CITATION CHECK. Each context
+  source now shows the citation to copy, and the question repeats the
+  instruction: with `qwen3:1.7b`, 21 of 30 concept answers cite code (none
+  did before), and 35 of 39 citations point to code in the context.
 
 ### Fixed
 

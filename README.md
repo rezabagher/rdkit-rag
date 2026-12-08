@@ -253,18 +253,35 @@ rdkit-rag ask "How does RDKit sanitize a molecule?" --top-k 8 --show-context
 
 Retrieves relevant chunks, builds a bounded context window, sends it to the
 local Ollama model along with the question, and prints the answer followed
-by the exact sources it was grounded in:
+by the exact sources it was grounded in and a check of the answer's
+citations:
 
 ```
 ANSWER
 
-RDKit sanitization is handled primarily by ...
+RDKit sanitization is handled primarily by ... [Code/GraphMol/MolOps.cpp:123-180]
+... [Code/GraphMol/Chirality.cpp:10-40]
 
 SOURCES USED
 
 1. Code/GraphMol/MolOps.cpp:123-180
 2. Code/GraphMol/testMolOps.cpp:45-90
+
+CITATION CHECK
+
+1 of 2 citations do not clearly point to code the model was shown:
+- Code/GraphMol/Chirality.cpp:10-40 (file not in context)
 ```
+
+The citation check compares every `file:lines` reference in the answer with
+the chunks in the context. A citation of a file the model wasn't shown, or of
+lines outside the chunks it saw, is listed, since that part of the answer
+can't have come from the retrieved code. So is a shortened path such as
+`MolOps.cpp` that fits several files in the context. When the last source is
+cut to fit the context, its line range is shortened to the lines the model
+was actually shown. With `qwen3:1.7b` on the 30
+built-in concept questions, 21 answers cited code and 35 of their 39
+citations pointed to code the model was shown.
 
 ### 4. Faster searches with a server (optional)
 

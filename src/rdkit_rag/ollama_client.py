@@ -111,8 +111,8 @@ class OllamaClient:
         return True
 
     def ask(self, question: str, context: str) -> str:
-        client = self._client()
         try:
+            client = self._client()
             response = client.chat(
                 model=self.model,
                 messages=[
