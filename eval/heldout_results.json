@@ -13,26 +13,26 @@
       "mode": "hybrid",
       "overall": {
         "count": 18,
-        "mrr": 0.3657,
-        "recall@1": 0.3333,
-        "recall@5": 0.4444,
-        "recall@10": 0.4444
+        "mrr": 0.513,
+        "recall@1": 0.4444,
+        "recall@5": 0.6667,
+        "recall@10": 0.6667
       },
       "by_category": {
         "concept": {
           "count": 18,
-          "mrr": 0.3657,
-          "recall@1": 0.3333,
-          "recall@5": 0.4444,
-          "recall@10": 0.4444
+          "mrr": 0.513,
+          "recall@1": 0.4444,
+          "recall@5": 0.6667,
+          "recall@10": 0.6667
         }
       },
       "ranks": {
         "cip-labels": 1,
         "smarts-write": null,
-        "rotatable-bonds": null,
+        "rotatable-bonds": 5,
         "formula": 1,
-        "mol-weight": null,
+        "mol-weight": 1,
         "pdb-read": null,
         "distance-matrix": null,
         "shortest-path": 1,
@@ -40,10 +40,10 @@
         "draw-2d": null,
         "library-enumeration": 1,
         "atom-pairs": 1,
-        "mmff-charges": 4,
-        "fragment-on-bonds": 3,
-        "replace-core": null,
-        "delete-substructure": null,
+        "mmff-charges": 1,
+        "fragment-on-bonds": 2,
+        "replace-core": 3,
+        "delete-substructure": 5,
         "surface-area": null,
         "chiral-centers": 1
       }
@@ -52,39 +52,39 @@
       "mode": "vector",
       "overall": {
         "count": 18,
-        "mrr": 0.034,
-        "recall@1": 0.0,
-        "recall@5": 0.1111,
-        "recall@10": 0.1667
+        "mrr": 0.2182,
+        "recall@1": 0.1111,
+        "recall@5": 0.4444,
+        "recall@10": 0.5
       },
       "by_category": {
         "concept": {
           "count": 18,
-          "mrr": 0.034,
-          "recall@1": 0.0,
-          "recall@5": 0.1111,
-          "recall@10": 0.1667
+          "mrr": 0.2182,
+          "recall@1": 0.1111,
+          "recall@5": 0.4444,
+          "recall@10": 0.5
         }
       },
       "ranks": {
         "cip-labels": null,
         "smarts-write": null,
-        "rotatable-bonds": null,
+        "rotatable-bonds": 3,
         "formula": null,
-        "mol-weight": null,
+        "mol-weight": 2,
         "pdb-read": null,
-        "distance-matrix": null,
-        "shortest-path": null,
+        "distance-matrix": 5,
+        "shortest-path": 3,
         "brics": null,
         "draw-2d": null,
-        "library-enumeration": null,
-        "atom-pairs": null,
-        "mmff-charges": 9,
+        "library-enumeration": 1,
+        "atom-pairs": 4,
+        "mmff-charges": 1,
         "fragment-on-bonds": null,
-        "replace-core": 4,
-        "delete-substructure": null,
+        "replace-core": null,
+        "delete-substructure": 9,
         "surface-area": null,
-        "chiral-centers": 4
+        "chiral-centers": 5
       }
     },
     {

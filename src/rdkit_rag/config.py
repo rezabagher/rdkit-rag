@@ -41,6 +41,14 @@ class Config:
     server_url: str = field(
         default_factory=lambda: os.getenv("RDKIT_RAG_SERVER", "http://127.0.0.1:8765")
     )
+    # Embed code together with plain-English descriptions (shipped ones and
+    # those from `rdkit-rag describe`); "off" embeds the code alone.
+    use_descriptions: bool = field(
+        default_factory=lambda: (
+            os.getenv("RDKIT_RAG_DESCRIPTIONS", "on").strip().lower()
+            not in {"off", "0", "false", "no"}
+        )
+    )
 
     @property
     def chunks_path(self) -> Path:
@@ -61,6 +69,11 @@ class Config:
     @property
     def keyword_vocab_path(self) -> Path:
         return self.data_dir / "bm25_vocab.json"
+
+    @property
+    def descriptions_path(self) -> Path:
+        """Descriptions written by `rdkit-rag describe`."""
+        return self.data_dir / "descriptions.jsonl"
 
 
 def get_config() -> Config:

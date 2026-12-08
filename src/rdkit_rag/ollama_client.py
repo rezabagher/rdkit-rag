@@ -110,6 +110,24 @@ class OllamaClient:
             return False
         return True
 
+    def complete(self, prompt: str, max_tokens: int) -> str:
+        """A short reply to a single prompt: no system prompt, no thinking,
+        temperature 0 (the same prompt gives the same reply)."""
+        try:
+            client = self._client()
+            response = client.chat(
+                model=self.model,
+                messages=[{"role": "user", "content": prompt}],
+                think=False,
+                options={"temperature": 0, "num_predict": max_tokens},
+            )
+        except Exception as e:
+            raise OllamaRequestError(f"Ollama request failed: {e}") from e
+
+        message = _field(response, "message")
+        content = _field(message, "content") if message is not None else None
+        return strip_thinking(content or "")
+
     def ask(self, question: str, context: str) -> str:
         try:
             client = self._client()

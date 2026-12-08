@@ -17,7 +17,9 @@ measure first, then improve retrieval, then deepen code understanding.
   plus 18 held-out questions
 - Definition links: hybrid search follows code names in the top docs and
   headers to the code that defines them
-- 187 unit tests, no model download needed to run them
+- Plain-English descriptions of RDKit code (shipped, or written locally by
+  `rdkit-rag describe`) embedded with the code
+- 215 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,
@@ -46,11 +48,20 @@ with qwen3:1.7b.
   doc translations, down-weighting or capping docs, capping chunks per file,
   boosting the `.cpp` next to a matching header, and reranking with
   `ms-marco-MiniLM-L-6-v2` (also ~2 s per query).
-- [ ] **Remaining concept misses** (R@10 0.50): often the explaining docs
+- [x] **Code descriptions in the embeddings**: each implementation chunk is
+  embedded with a one- or two-sentence description written by `qwen3:1.7b`
+  (12,115 shipped for RDKit `ce08c344e`; about 5 h to write on a GTX 1650
+  Ti). Built-in hybrid MRR 0.50 -> 0.57, concept R@10 0.50 -> 0.63;
+  held-out MRR 0.37 -> 0.51, R@10 0.44 -> 0.67, no held-out question worse.
+  Cost: identifier R@10 1.00 -> 0.93 (`MaxMinPicker` fell out of the top
+  10). Also putting them in the keyword index helped the built-in set more
+  (MRR 0.58) but lowered held-out MRR (0.35), so they are only embedded.
+- [ ] **Remaining concept misses** (R@10 0.63): often the explaining docs
   never name the function, or the question uses words the code doesn't
   ("octanol-water partition" for Crippen logP, "drug-likeness" for QED).
   Ideas: a code-specific embedding model; asking a larger local LLM for
-  candidate names (checked against the index).
+  candidate names (checked against the index); better descriptions from a
+  larger model.
   Tried and rejected:
   - Skipping link names that appear in many docs (`MolFromSmiles`,
     `getNumAtoms`): at a 1% document-frequency cut-off R@10 rose 0.67 -> 0.71

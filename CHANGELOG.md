@@ -8,6 +8,17 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 ### Added
 
+- Plain-English descriptions of code in the embeddings: `index` embeds each
+  implementation chunk together with a one- or two-sentence description.
+  Descriptions for 12,115 chunks of RDKit `ce08c344e` (written by
+  `qwen3:1.7b`) ship with the package; `rdkit-rag describe` writes them for
+  newer code with the local Ollama model. Search results, the keyword index
+  and the `ask` context are unchanged. Built-in hybrid MRR 0.50 -> 0.57,
+  R@10 0.67 -> 0.73 (concept R@10 0.50 -> 0.63, identifier 1.00 -> 0.93);
+  held-out MRR 0.37 -> 0.51, R@10 0.44 -> 0.67. `RDKIT_RAG_DESCRIPTIONS=off`
+  turns them off. The first `index` after upgrading re-embeds the described
+  chunks once.
+
 - Code formatting and linting with Ruff (`ruff format`, `ruff check`),
   configured in `pyproject.toml`, checked in CI, with an optional
   pre-commit hook. The existing code was reformatted once.
