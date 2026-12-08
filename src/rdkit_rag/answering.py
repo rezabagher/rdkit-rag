@@ -19,6 +19,8 @@ _MIN_TRUNCATED_BLOCK_CHARS = 200
 
 _TRUNCATION_MARKER = "\n...[truncated]"
 
+_CONTENT_LABEL = "Content:\n\n"
+
 # Small local models rarely cite unless each source shows the exact citation
 # to copy and the request repeats the instruction after the question. With
 # qwen3:1.7b on 10 benchmark questions: no answer cited a file:line before,
@@ -73,7 +75,7 @@ def _format_block(index: int, result: SearchResult) -> str:
         f"Symbol:\n{chunk.symbol_name or '(none)'}\n\n"
         f"{pair}"
         f"Lines:\n{chunk.start_line}-{chunk.end_line}\n\n"
-        f"Content:\n\n{chunk.content}\n"
+        f"{_CONTENT_LABEL}{chunk.content}\n"
     )
 
 
@@ -130,9 +132,13 @@ def select_context(
                 elif not parts:
                     # Always keep at least part of the top-ranked result,
                     # even if not one whole line of it fits.
+                    # The result counts as shown (in SOURCES and for the
+                    # citation check) only if the cut reaches its code.
                     first_line = _first_lines(result, 1)
-                    parts.append(_format_block(index, first_line)[:budget] + _TRUNCATION_MARKER)
-                    included.append(first_line)
+                    block = _format_block(index, first_line)
+                    parts.append(block[:budget] + _TRUNCATION_MARKER)
+                    if budget > block.index(_CONTENT_LABEL) + len(_CONTENT_LABEL):
+                        included.append(first_line)
             break
         parts.append(block)
         included.append(result)

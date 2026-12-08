@@ -213,3 +213,30 @@ def test_a_truncated_source_only_counts_the_lines_the_model_saw():
     assert later.status is OTHER_LINES
     (earlier,) = check_citations("[Code/GraphMol/MolOps.cpp:100-105]", seen)
     assert earlier.status is SUPPORTED
+
+
+@pytest.mark.parametrize(
+    "answer, expected",
+    [
+        # A repository URL or a relative path before the indexed path.
+        (
+            "github.com/rdkit/rdkit/blob/master/Code/GraphMol/FindRings.cpp#L792",
+            [("github.com/rdkit/rdkit/blob/master/Code/GraphMol/FindRings.cpp:792", SUPPORTED)],
+        ),
+        (
+            "[../Code/GraphMol/FindRings.cpp:790-798]",
+            [("../Code/GraphMol/FindRings.cpp:790-798", SUPPORTED)],
+        ),
+        # Spaced dashes make a range inside brackets or backticks only.
+        ("[FindRings.cpp:790 - 798]", [("FindRings.cpp:790-798", SUPPORTED)]),
+        ("`FindRings.cpp:790 – 798`", [("FindRings.cpp:790-798", SUPPORTED)]),
+        ("see FindRings.cpp:150 - 3 passes are made", [("FindRings.cpp:150", OTHER_LINES)]),
+    ],
+)
+def test_prefixed_paths_and_spaced_ranges(answer, expected):
+    assert _statuses(answer) == expected
+
+
+def test_the_same_citation_written_two_ways_is_reported_once():
+    answer = "[Code/GraphMol/Kekulize.cpp:1-2] and [./code/graphmol/kekulize.cpp:1-2]"
+    assert len(check_citations(answer, CONTEXT)) == 1

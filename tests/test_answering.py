@@ -3,6 +3,7 @@ from rdkit_rag.models import Chunk
 from rdkit_rag.ollama_client import (
     OllamaClient,
     OllamaModelNotFoundError,
+    OllamaRequestError,
     strip_thinking,
 )
 from rdkit_rag.retriever import SearchResult
@@ -100,3 +101,27 @@ def test_context_shows_python_names_and_the_called_implementation():
     assert "Calls:\nMolOps::findSSSR (Code/GraphMol/FindRings.cpp:790-820)\n" in context
     assert context.count("Python:") == 1
     assert describe_pair(plain) == []
+
+
+def test_a_cut_that_ends_before_the_code_shows_no_source():
+    # Only part of the header fits: the model sees none of the code, so the
+    # result is neither listed as a source nor counted for citations.
+    result = _result(0, 1000)
+    result.chunk.file_path = "Code/" + "d/" * 60 + "f0.cpp"
+    context, included = select_context([result], max_chars=150)
+    assert context and len(context) <= 150
+    assert "Content:" not in context
+    assert included == []
+
+
+def test_ollama_client_creation_errors_are_request_errors():
+    class _Broken(OllamaClient):
+        def _client(self):
+            raise ValueError("Invalid host")
+
+    try:
+        _Broken("qwen3:1.7b").ask("q", "c")
+    except OllamaRequestError as e:
+        assert "Invalid host" in str(e)
+    else:
+        raise AssertionError("expected OllamaRequestError")

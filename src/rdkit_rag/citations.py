@@ -17,12 +17,16 @@ from .models import Chunk
 from .scanner import SUPPORTED_EXTENSIONS
 
 # path/with.ext:12 or path/with.ext:12-40, inside [..] or `..` or bare, also
-# as "file.cpp: 12-40", "file.cpp:L12-L40" and "file.cpp#L12". Only spaces
-# and tabs may surround the dash: a line break followed by a numbered list
-# item is not a range.
+# as "file.cpp: 12-40", "file.cpp:L12-L40" and "file.cpp#L12". A host or
+# a leading ../ before the path is skipped (github.com/.../Code/x.cpp#L3).
+# Spaces around the dash ("12 - 40") only count inside [..] or `..`, where
+# the range must end at the bracket: in prose, "x.cpp:150 - 3 passes" is
+# line 150 followed by text, and a line break followed by a numbered list
+# item is never a range.
 _CITATION_RE = re.compile(
     r"((?:[\w.+-]+/)*[\w+-][\w.+-]*(\.[A-Za-z]\w*))"
-    r"(?::[ \t]?|#)L?(\d+)(?:[ \t]*[-–—][ \t]*L?(\d+))?"
+    r"(?::[ \t]?|#)L?(\d+)"
+    r"(?:[-–—]L?(\d+)|[ \t]+[-–—][ \t]*L?(\d+)(?=[ \t]*[\]`])|[-–—][ \t]+L?(\d+)(?=[ \t]*[\]`]))?"
 )
 
 
@@ -57,21 +61,26 @@ def _looks_like_source(path: str, extension: str) -> bool:
 
 
 def _normalize(cited: str) -> str:
-    while cited.startswith("./"):
-        cited = cited[2:]
+    while cited.startswith(("./", "../")):
+        cited = cited.split("/", 1)[1]
     return cited.lstrip("/").lower()
 
 
 def _matching_chunks(cited: str, chunks: list[Chunk]) -> list[Chunk]:
     """Chunks of the cited file: an exact path, or else every file whose
     path ends with it (the model dropped leading directories: FindRings.cpp
-    for Code/GraphMol/FindRings.cpp). Case is ignored: models sometimes
-    write paths in capitals."""
+    for Code/GraphMol/FindRings.cpp), or else every file whose path the
+    citation ends with (the model added a prefix such as a repository URL:
+    github.com/rdkit/rdkit/blob/master/Code/GraphMol/MolOps.cpp). Case is
+    ignored: models sometimes write paths in capitals."""
     cited = _normalize(cited)
     exact = [c for c in chunks if c.file_path.lower() == cited]
     if exact:
         return exact
-    return [c for c in chunks if c.file_path.lower().endswith("/" + cited)]
+    shorter = [c for c in chunks if c.file_path.lower().endswith("/" + cited)]
+    if shorter:
+        return shorter
+    return [c for c in chunks if cited.endswith("/" + c.file_path.lower())]
 
 
 def check_citations(answer: str, context_chunks: list[Chunk]) -> list[Citation]:
@@ -84,12 +93,12 @@ def check_citations(answer: str, context_chunks: list[Chunk]) -> list[Citation]:
         if not _looks_like_source(path, extension):
             continue
         start = int(match.group(3))
-        end = int(match.group(4) or start)
+        end = int(match.group(4) or match.group(5) or match.group(6) or start)
         if end < start:
             start, end = end, start
-        if (path, start, end) in seen:
+        if (_normalize(path), start, end) in seen:
             continue
-        seen.add((path, start, end))
+        seen.add((_normalize(path), start, end))
 
         same_file = _matching_chunks(path, context_chunks)
         if not same_file:
