@@ -16,6 +16,9 @@ the exact files and line numbers it used. Everything runs on your own machine
 with no API keys or cloud services. Developers can explore an unfamiliar
 codebase in natural language and check every claim against the real source.
 
+rdkit-rag is an independent project. It is not part of RDKit and is not
+made or endorsed by the RDKit team.
+
 This is a beta release (0.1). It favors simplicity and readability over
 completeness - see [Current limitations](#current-limitations).
 
