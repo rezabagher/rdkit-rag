@@ -10,7 +10,7 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 - Plain-English descriptions of code in the embeddings: `index` embeds each
   implementation chunk together with a one- or two-sentence description.
-  Descriptions for 14,157 chunks of RDKit `bbed0a858` (written by
+  Descriptions for 14,157 chunks of RDKit master `1e3589427` (written by
   `qwen3:1.7b`) ship with the package; `rdkit-rag describe` writes them for
   newer code with the local Ollama model. Search results, the keyword index
   and the `ask` context are unchanged. On RDKit `ce08c344e`: built-in
@@ -60,9 +60,9 @@ All notable changes to rdkit-rag are listed here. The format follows
   `nbWrap/MolOps.cpp` helper). A Python name with a binding no longer links
   to C++ code whose name differs only in case (`HasSubstructMatch` ->
   `SubstructMatch`, not the `hasSubstructMatch` helper in
-  `RascalMCES.cpp`). On RDKit `bbed0a858`, built-in hybrid MRR 0.52 -> 0.58
-  and R@10 0.69 -> 0.73 (`sssr` and `substructure` back at rank 1); results
-  on `ce08c344e` are unchanged.
+  `RascalMCES.cpp`). On RDKit master `1e3589427`, built-in hybrid MRR
+  0.52 -> 0.58 and R@10 0.69 -> 0.73 (`sssr` and `substructure` back at
+  rank 1); results on `ce08c344e` are unchanged.
 - Python bindings no longer resolve to an error constructor that the
   wrapper throws (`ValueErrorException`), and among same-named overloads the
   one in the file named after the function is preferred

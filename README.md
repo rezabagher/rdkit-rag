@@ -187,9 +187,12 @@ one- or two-sentence plain-English description of what it does. The
 descriptions only change what is embedded: search results, the keyword
 index and the context `ask` sends to the model show the code itself.
 
-rdkit-rag ships descriptions for 14,157 chunks of RDKit commit `bbed0a858`,
-written by `qwen3:1.7b` (in `src/rdkit_rag/data/descriptions.jsonl.gz`,
-with the prompt in its first line), so they need no waiting and no LLM.
+rdkit-rag ships descriptions for 14,157 chunks of RDKit master at commit
+`1e3589427` (10 December 2026) with rdkit/rdkit#9528 applied, written by
+`qwen3:1.7b` (in `src/rdkit_rag/data/descriptions.jsonl.gz`, with the
+prompt in its first line), so they need no waiting and no LLM. The file's
+header names the commit they were written from, `bbed0a858`: a merge of
+that master commit into the rdkit/rdkit#9528 branch, which changes 6 files.
 Code that changed since that commit has no shipped description and is
 embedded without one. To describe it with your local Ollama model, then
 embed the new descriptions:
@@ -394,9 +397,10 @@ question `MaxMinPicker`, which fell from rank 4). Adding the descriptions to
 the keyword index as well helped the built-in questions more but lowered
 held-out MRR, so they are only embedded. These numbers are for
 `bge-base-en-v1.5`; the gain with the default `bge-small` has not been
-measured. On the newer RDKit `bbed0a858`, with the shipped descriptions,
-the built-in questions give hybrid MRR 0.58 and R@10 0.73 (concept R@10
-0.63, identifier 0.93), and the held-out questions MRR 0.56 and R@10 0.72.
+measured. On RDKit master `1e3589427` (with rdkit/rdkit#9528), with the
+shipped descriptions, the built-in questions give hybrid MRR 0.58 and R@10
+0.73 (concept R@10 0.63, identifier 0.93), and the held-out questions MRR
+0.56 and R@10 0.72.
 The questions were checked against `ce08c344e`, so the table above uses
 that commit.
 
