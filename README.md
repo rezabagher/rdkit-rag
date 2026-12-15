@@ -242,12 +242,15 @@ snake_case) are followed, and declarations in headers and test code are
 skipped as targets.
 
 Documentation often uses the Python name of a C++ function. Those names are
-looked up through the Boost.Python registrations in RDKit's `Wrap/`
-directories: `python::def("GetSSSR", getSSSR, ...)` binds `GetSSSR` to a
-wrapper function, and the wrapper's body calls `MolOps::findSSSR`, so a doc
-that mentions `GetSSSR` links to `findSSSR` in `FindRings.cpp`. C++ code with
-the same name as the Python one (`SanitizeMol` -> `MolOps::sanitizeMol`) is
-used directly.
+looked up through the Python registrations in RDKit's `Wrap/` (Boost.Python)
+and `nbWrap/` (nanobind) directories: `python::def("GetSSSR", getSSSR, ...)`
+binds `GetSSSR` to a wrapper function, and the wrapper's body calls
+`MolOps::findSSSR`, so a doc that mentions `GetSSSR` links to `findSSSR` in
+`FindRings.cpp`. C++ code spelled exactly like the Python name
+(`MolFromSmarts`) is used directly. C++ code whose name differs only in case
+is used when there is no binding (`SanitizeMol` -> `MolOps::sanitizeMol`),
+but not instead of one: `HasSubstructMatch` links to `SubstructMatch`, not
+to a `hasSubstructMatch` helper in `RascalMCES.cpp`.
 
 The same mapping is shown with every result, in all search modes and in the
 context `ask` sends to the model. C++ code bound to Python lists its Python
@@ -392,10 +395,10 @@ the keyword index as well helped the built-in questions more but lowered
 held-out MRR, so they are only embedded. These numbers are for
 `bge-base-en-v1.5`; the gain with the default `bge-small` has not been
 measured. On the newer RDKit `bbed0a858`, with the shipped descriptions,
-the built-in questions give hybrid MRR 0.52 and R@10 0.69 (concept R@10
-0.57, identifier 0.93): `sssr` and `substructure` are no longer found in
-the top 10 after their files were rewritten. The questions were checked
-against `ce08c344e`, so the table above uses that commit.
+the built-in questions give hybrid MRR 0.58 and R@10 0.73 (concept R@10
+0.63, identifier 0.93), and the held-out questions MRR 0.56 and R@10 0.72.
+The questions were checked against `ce08c344e`, so the table above uses
+that commit.
 
 ```bash
 rdkit-rag eval eval/heldout_questions.toml

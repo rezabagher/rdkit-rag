@@ -19,7 +19,7 @@ measure first, then improve retrieval, then deepen code understanding.
   headers to the code that defines them
 - Plain-English descriptions of RDKit code (shipped, or written locally by
   `rdkit-rag describe`) embedded with the code
-- 215 unit tests, no model download needed to run them
+- 217 unit tests, no model download needed to run them
 
 Measured on RDKit (laptop, GTX 1650 Ti): 2,201 files, 25,004 chunks,
 ~20 min for a first full index, ~16 s for an update with no changes,

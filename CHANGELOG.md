@@ -54,6 +54,15 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 ### Fixed
 
+- Definition links on newer RDKit: the nanobind bindings RDKit added in
+  `nbWrap/` directories count as wrapper code, so their helpers no longer
+  stand in for the implementation (`GetSSSR` -> `findSSSR` again, not the
+  `nbWrap/MolOps.cpp` helper). A Python name with a binding no longer links
+  to C++ code whose name differs only in case (`HasSubstructMatch` ->
+  `SubstructMatch`, not the `hasSubstructMatch` helper in
+  `RascalMCES.cpp`). On RDKit `bbed0a858`, built-in hybrid MRR 0.52 -> 0.58
+  and R@10 0.69 -> 0.73 (`sssr` and `substructure` back at rank 1); results
+  on `ce08c344e` are unchanged.
 - Python bindings no longer resolve to an error constructor that the
   wrapper throws (`ValueErrorException`), and among same-named overloads the
   one in the file named after the function is preferred

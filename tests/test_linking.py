@@ -8,6 +8,7 @@ from rdkit_rag.linking import (
     LINK_SOURCES,
     DefinitionIndex,
     bindings,
+    is_wrapper,
     looks_like_code_name,
     short_name,
 )
@@ -185,6 +186,56 @@ def test_python_name_follows_the_wrapper_to_the_implementation():
     assert index.definition("GetSSSR") == 0
     (link,) = index.links([1])
     assert (link.definition, link.name) == (0, "GetSSSR")
+
+
+def test_nanobind_wrappers_are_wrappers_too():
+    """RDKit added nanobind bindings in nbWrap/ next to the Boost.Python
+    ones; their helpers are not implementations."""
+    assert is_wrapper("Code/GraphMol/nbWrap/MolOps.cpp")
+    assert is_wrapper("Code/GraphMol/Wrap/MolOps.cpp")
+    assert not is_wrapper("Code/GraphMol/MolOps.cpp")
+    assert not is_wrapper("Code/GraphMol/WrapperUtils.cpp")
+    chunks = [
+        _chunk("Code/GraphMol/FindRings.cpp", "MolOps::findSSSR", "int findSSSR() {}"),
+        _chunk(
+            "Code/GraphMol/nbWrap/MolOps.cpp",
+            "getSSSR",
+            "nb::list getSSSR(ROMol &mol) {\n  MolOps::findSSSR(mol, rings);\n}",
+        ),
+        _chunk(
+            "Code/GraphMol/nbWrap/MolOps.cpp",
+            "wrap_molops",
+            'm.def("GetSSSR", getSSSR, "mol"_a, "docs");',
+        ),
+    ]
+    assert DefinitionIndex(chunks).definition("GetSSSR") == 0
+
+
+def test_a_binding_beats_cpp_code_whose_name_differs_only_in_case():
+    chunks = [
+        _chunk(
+            "Code/GraphMol/Substruct/SubstructMatch.cpp",
+            "SubstructMatch",
+            "std::vector<MatchVectType> SubstructMatch() {}",
+        ),
+        _chunk(
+            "Code/GraphMol/RascalMCES/RascalMCES.cpp",
+            "hasSubstructMatch",
+            "bool hasSubstructMatch(mol, query) { return !SubstructMatch(mol, query).empty(); }",
+        ),
+        _chunk("Code/GraphMol/MolOps.cpp", "MolOps::sanitizeMol", "void sanitizeMol() {}"),
+        _wrap(
+            "substructmethods.h",
+            "HasSubstructMatch",
+            "bool HasSubstructMatch(mol, query) { return SubstructMatch(mol, query).size(); }",
+        ),
+        _wrap("Mol.cpp", "wrap_mol", '.def("HasSubstructMatch", HasSubstructMatch, "docs")'),
+    ]
+    index = DefinitionIndex(chunks)
+
+    assert index.definition("HasSubstructMatch") == 0  # the binding, not RascalMCES
+    assert index.definition("hasSubstructMatch") == 1  # spelled exactly
+    assert index.definition("SanitizeMol") == 2  # no binding: case is ignored
 
 
 def test_bindings_match_the_exact_python_spelling():

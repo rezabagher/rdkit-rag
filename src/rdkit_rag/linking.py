@@ -52,7 +52,7 @@ _BINDING_RE = re.compile(r'\bdef\(\s*"(\w+)"\s*,')
 # method call (mol.getNumAtoms(), ptr->getIdx()).
 _CALL_RE = re.compile(r"(?<![\w.>:])((?:\w+::)*)(\w+)\s*\(")
 # Qualifiers of calls that never lead to RDKit implementations.
-_FOREIGN_QUALIFIERS = ("std::", "boost::", "python::", "RDLog::")
+_FOREIGN_QUALIFIERS = ("std::", "boost::", "python::", "nb::", "nanobind::", "RDLog::")
 # Calls that construct an exception to throw (ValueErrorException(...))
 # rather than do the work. (Logging goes through RDLog::, skipped above.)
 _ERROR_SUFFIXES = ("Exception",)
@@ -71,9 +71,11 @@ def is_header(chunk: Chunk) -> bool:
 
 
 def is_wrapper(path: str) -> bool:
-    """Boost.Python wrapper code, which exposes C++ functions to Python
-    (the Wrap/ directories, and RDBoost's shared wrapper utilities)."""
-    return "/Wrap/" in path or path.startswith("Wrap/") or "RDBoost/" in path
+    """Wrapper code, which exposes C++ functions to Python: the Boost.Python
+    Wrap/ directories and RDBoost's shared utilities, and the nanobind
+    nbWrap/ directories that RDKit added next to them in 2026."""
+    parts = path.split("/")
+    return "Wrap" in parts or "nbWrap" in parts or "RDBoost" in parts
 
 
 def is_describing(chunk: Chunk) -> bool:
@@ -295,18 +297,27 @@ class DefinitionIndex:
     def definition(self, name: str) -> int | None:
         """The chunk that defines a code name, if any.
 
-        C++ library code with the same name comes first (SanitizeMol ->
-        MolOps::sanitizeMol). Otherwise a Python name spelled exactly as
-        bound is followed to its implementation (GetSSSR -> findSSSR); this
-        also beats an unrelated Python function of the same name. Then any
-        other definition.
+        C++ library code with the same name comes first (MolFromSmarts).
+        Otherwise a Python name spelled exactly as bound is followed to its
+        implementation (GetSSSR -> findSSSR); this also beats C++ code whose
+        name differs only in case (HasSubstructMatch is SubstructMatch, not
+        a hasSubstructMatch helper in RascalMCES.cpp) and an unrelated
+        Python function of the same name. Then any other definition, such as
+        a C++ name that differs in case when there is no binding
+        (SanitizeMol -> MolOps::sanitizeMol).
         """
         direct = self._by_name.get(name.lower())
+        bound = self._bound.get(name)
         if direct is not None:
             chunk = self._chunks[direct]
-            if chunk.language == "C++" and _rank(chunk.file_path) == 0:
+            assert chunk.symbol_name is not None
+            same_spelling = short_name(chunk.symbol_name) == name
+            if (
+                chunk.language == "C++"
+                and _rank(chunk.file_path) == 0
+                and (same_spelling or bound is None)
+            ):
                 return direct
-        bound = self._bound.get(name)
         return bound if bound is not None else direct
 
     def links(self, ranking: list[int]) -> list[Link]:
