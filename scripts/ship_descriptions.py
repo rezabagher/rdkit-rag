@@ -1,8 +1,10 @@
 """Build the descriptions file shipped with rdkit-rag.
 
-Takes the descriptions written by `rdkit-rag describe` for the indexed RDKit
-checkout and writes src/rdkit_rag/data/descriptions.jsonl.gz: a header line
-(RDKit commit, model, prompt) followed by one {"key", "description"} row per
+Takes the descriptions available for the indexed RDKit checkout (the
+shipped ones plus those written by `rdkit-rag describe`, or only those in
+DESCRIPTIONS.jsonl if given) and writes
+src/rdkit_rag/data/descriptions.jsonl.gz: a header line (RDKit commit,
+model, prompt) followed by one {"key", "description"} row per
 implementation chunk of that checkout, sorted by key, so the file is the
 same every time it is built from the same descriptions.
 
@@ -14,12 +16,14 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from rdkit_rag.config import Config
 from rdkit_rag.descriptions import (
     PROMPT,
     SHIPPED_DESCRIPTIONS,
+    available_descriptions,
     description_key,
     load_descriptions,
     needs_description,
@@ -32,14 +36,18 @@ OUT = Path(__file__).resolve().parent.parent / "src" / "rdkit_rag" / "data" / SH
 def main() -> None:
     config = Config()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("source", nargs="?", type=Path, default=config.descriptions_path)
+    parser.add_argument("source", nargs="?", type=Path, default=None)
     parser.add_argument("--model", required=True, help="Ollama model that wrote them")
     args = parser.parse_args()
 
     metadata = load_metadata(config.metadata_path)
     if metadata is None:
         raise SystemExit("No index: run `rdkit-rag index` on the RDKit checkout first.")
-    descriptions = load_descriptions(args.source)
+    if args.source is None:
+        # Read in full before the shipped file is overwritten below.
+        descriptions = available_descriptions(replace(config, use_descriptions=True))
+    else:
+        descriptions = load_descriptions(args.source)
     keys = {description_key(c) for c in load_chunks(config.chunks_path) if needs_description(c)}
     rows = sorted((k, d) for k, d in descriptions.items() if k in keys)
 

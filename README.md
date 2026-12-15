@@ -187,7 +187,7 @@ one- or two-sentence plain-English description of what it does. The
 descriptions only change what is embedded: search results, the keyword
 index and the context `ask` sends to the model show the code itself.
 
-rdkit-rag ships descriptions for 12,115 chunks of RDKit commit `ce08c344e`,
+rdkit-rag ships descriptions for 14,157 chunks of RDKit commit `bbed0a858`,
 written by `qwen3:1.7b` (in `src/rdkit_rag/data/descriptions.jsonl.gz`,
 with the prompt in its first line), so they need no waiting and no LLM.
 Code that changed since that commit has no shipped description and is
@@ -391,7 +391,11 @@ question `MaxMinPicker`, which fell from rank 4). Adding the descriptions to
 the keyword index as well helped the built-in questions more but lowered
 held-out MRR, so they are only embedded. These numbers are for
 `bge-base-en-v1.5`; the gain with the default `bge-small` has not been
-measured.
+measured. On the newer RDKit `bbed0a858`, with the shipped descriptions,
+the built-in questions give hybrid MRR 0.52 and R@10 0.69 (concept R@10
+0.57, identifier 0.93): `sssr` and `substructure` are no longer found in
+the top 10 after their files were rewritten. The questions were checked
+against `ce08c344e`, so the table above uses that commit.
 
 ```bash
 rdkit-rag eval eval/heldout_questions.toml

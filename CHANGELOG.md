@@ -10,11 +10,12 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 - Plain-English descriptions of code in the embeddings: `index` embeds each
   implementation chunk together with a one- or two-sentence description.
-  Descriptions for 12,115 chunks of RDKit `ce08c344e` (written by
+  Descriptions for 14,157 chunks of RDKit `bbed0a858` (written by
   `qwen3:1.7b`) ship with the package; `rdkit-rag describe` writes them for
   newer code with the local Ollama model. Search results, the keyword index
-  and the `ask` context are unchanged. Built-in hybrid MRR 0.50 -> 0.57,
-  R@10 0.67 -> 0.73 (concept R@10 0.50 -> 0.63, identifier 1.00 -> 0.93);
+  and the `ask` context are unchanged. On RDKit `ce08c344e`: built-in
+  hybrid MRR 0.50 -> 0.57, R@10 0.67 -> 0.73 (concept R@10 0.50 -> 0.63,
+  identifier 1.00 -> 0.93);
   held-out MRR 0.37 -> 0.51, R@10 0.44 -> 0.67. `RDKIT_RAG_DESCRIPTIONS=off`
   turns them off. The first `index` after upgrading re-embeds the described
   chunks once.

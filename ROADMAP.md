@@ -50,8 +50,8 @@ with qwen3:1.7b.
   `ms-marco-MiniLM-L-6-v2` (also ~2 s per query).
 - [x] **Code descriptions in the embeddings**: each implementation chunk is
   embedded with a one- or two-sentence description written by `qwen3:1.7b`
-  (12,115 shipped for RDKit `ce08c344e`; about 5 h to write on a GTX 1650
-  Ti). Built-in hybrid MRR 0.50 -> 0.57, concept R@10 0.50 -> 0.63;
+  (14,157 shipped for RDKit `bbed0a858`; about 5 h to write on a GTX 1650
+  Ti). On RDKit `ce08c344e`: built-in hybrid MRR 0.50 -> 0.57, concept R@10 0.50 -> 0.63;
   held-out MRR 0.37 -> 0.51, R@10 0.44 -> 0.67, no held-out question worse.
   Cost: identifier R@10 1.00 -> 0.93 (`MaxMinPicker` fell out of the top
   10). Also putting them in the keyword index helped the built-in set more
