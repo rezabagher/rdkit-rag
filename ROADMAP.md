@@ -84,6 +84,16 @@ with qwen3:1.7b.
 
 - [ ] **tree-sitter C++ chunking**: replace the heuristic chunker with a real
   parse; keep the heuristic as a fallback.
+  Tried: `tree-sitter-cpp` 0.23, with the heuristic kept for code it
+  misreads (mostly around macros). On RDKit `68481ef36` it kept 15,851
+  function spans unchanged and found about 1,100 the heuristic missed
+  (operators, methods of class templates, `extern "C"` functions, return
+  types on the line above), 3% more chunks in all. With every new chunk
+  described, built-in R@10 0.73 -> 0.71 (MRR 0.57 unchanged) and held-out
+  MRR 0.56 -> 0.53 (R@10 0.72 unchanged): three questions dropped one or two
+  places and none improved, as the extra small chunks crowd the top 10. Not
+  worth two new dependencies for now; worth another look if a feature such
+  as test links needs exact function boundaries.
 - [x] **Python ↔ C++ links**: Python names are mapped to the C++ code they
   wrap through the Boost.Python `def(...)` registrations (following wrapper
   helpers to the function they call), and definition links use the mapping.
