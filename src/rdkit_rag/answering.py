@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Protocol
 
@@ -161,10 +162,20 @@ def answer_question(
     top_k: int = 6,
     max_context_chars: int = MAX_CONTEXT_CHARS,
     mode: str = "hybrid",
+    on_context: Callable[[str], None] | None = None,
+    on_text: Callable[[str], None] | None = None,
 ) -> AnswerResult:
+    """Retrieve, then answer with the model. on_context receives the context
+    before the model is asked; with on_text the answer is streamed to it."""
     results = retriever.search(question, top_k=top_k, mode=mode)
     context, included = select_context(results, max_context_chars)
-    answer = ollama_client.ask(question + CITATION_REMINDER, context)
+    if on_context is not None:
+        on_context(context)
+    question += CITATION_REMINDER
+    if on_text is None:
+        answer = ollama_client.ask(question, context)
+    else:
+        answer = ollama_client.ask(question, context, on_text=on_text)
     return AnswerResult(
         answer=answer,
         sources=format_sources(included),

@@ -273,23 +273,40 @@ def ask(
     config = get_config()
     ollama_client = _available_ollama(config, config.ollama_model)
 
+    answering = False
+
+    def start_answer(context: str) -> None:
+        nonlocal answering
+        if show_context:
+            typer.echo("CONTEXT")
+            typer.echo()
+            typer.echo(context)
+            typer.echo()
+        typer.echo("ANSWER")
+        typer.echo()
+        answering = True
+
     try:
         result = answer_question(
-            question, _Searcher(config), ollama_client, top_k=top_k, mode=mode.value
+            question,
+            _Searcher(config),
+            ollama_client,
+            top_k=top_k,
+            mode=mode.value,
+            on_context=start_answer,
+            on_text=lambda text: typer.echo(text, nl=False),
         )
     except (EmptyIndexError, CorruptIndexError, OllamaRequestError, ValueError) as e:
+        if answering:
+            typer.echo()
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
-
-    if show_context:
-        typer.echo("CONTEXT")
+    except KeyboardInterrupt:
         typer.echo()
-        typer.echo(result.context)
-        typer.echo()
+        typer.secho("Stopped.", fg=typer.colors.YELLOW)
+        raise typer.Exit(code=130)
 
-    typer.echo("ANSWER")
     typer.echo()
-    typer.echo(result.answer)
     typer.echo()
     typer.echo("SOURCES USED")
     typer.echo()
