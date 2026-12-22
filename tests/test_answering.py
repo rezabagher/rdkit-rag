@@ -167,17 +167,19 @@ def test_think_filter_holds_back_whitespace_until_text_follows():
 class _StreamingClient:
     def __init__(self, parts, fail_after=None):
         self.parts, self.fail_after, self.calls = parts, fail_after, []
+        self.closed = False
 
     def chat(self, model, messages, stream=False, **kwargs):
         self.calls.append(stream)
-        if not stream:
-            return {"message": {"content": "".join(self.parts)}}
 
         def generate():
-            for i, part in enumerate(self.parts):
-                if i == self.fail_after:
-                    raise ConnectionError("Ollama stopped")
-                yield {"message": {"content": part}}
+            try:
+                for i, part in enumerate(self.parts):
+                    if i == self.fail_after:
+                        raise ConnectionError("Ollama stopped")
+                    yield {"message": {"content": part}}
+            finally:
+                self.closed = True
 
         return generate()
 
@@ -198,7 +200,7 @@ def test_ask_streams_the_answer_without_thinking():
 
     assert "".join(pieces) == answer == "Rings are found."
     assert fake.calls == [True]
-    assert _ollama(fake).ask("q", "c") == answer  # not streamed without on_text
+    assert _ollama(fake).ask("q", "c") == answer  # without on_text too
 
 
 def test_an_error_while_streaming_is_a_request_error():
@@ -214,8 +216,10 @@ def test_an_error_in_on_text_is_not_an_ollama_error():
     def broken_pipe(text):
         raise BrokenPipeError("closed")
 
+    fake = _StreamingClient(["Rings ", "are ", "found."])
     with pytest.raises(BrokenPipeError):
-        _ollama(_StreamingClient(["Rings."])).ask("q", "c", on_text=broken_pipe)
+        _ollama(fake).ask("q", "c", on_text=broken_pipe)
+    assert fake.closed  # the stream is closed, so Ollama stops generating
 
 
 def test_answer_question_shows_the_context_before_streaming():
