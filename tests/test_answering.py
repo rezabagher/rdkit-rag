@@ -1,9 +1,12 @@
-from rdkit_rag.answering import build_context, describe_pair, select_context
+import pytest
+
+from rdkit_rag.answering import answer_question, build_context, describe_pair, select_context
 from rdkit_rag.models import Chunk
 from rdkit_rag.ollama_client import (
     OllamaClient,
     OllamaModelNotFoundError,
     OllamaRequestError,
+    ThinkFilter,
     strip_thinking,
 )
 from rdkit_rag.retriever import SearchResult
@@ -125,3 +128,112 @@ def test_ollama_client_creation_errors_are_request_errors():
         assert "Invalid host" in str(e)
     else:
         raise AssertionError("expected OllamaRequestError")
+
+
+STREAMED = (
+    "<think>\nThe user asks about <rings>.\n</think>\n\n"
+    "İİİİ Rings are found by `findSSSR` <b>here</b>. <ThInK>x</tHiNk>Done.\n\n"
+    "<think>cut off"
+)
+
+
+@pytest.mark.parametrize("cut", range(len(STREAMED) + 1))
+def test_think_filter_matches_strip_thinking_wherever_the_text_is_split(cut):
+    visible = ThinkFilter()
+    shown = visible.feed(STREAMED[:cut]) + visible.feed(STREAMED[cut:]) + visible.flush()
+    assert shown == strip_thinking(STREAMED)
+
+
+def test_think_filter_one_character_at_a_time():
+    visible = ThinkFilter()
+    shown = "".join(visible.feed(c) for c in STREAMED) + visible.flush()
+    assert shown == strip_thinking(STREAMED)
+
+
+def test_think_filter_hides_an_unclosed_think_block():
+    visible = ThinkFilter()
+    assert visible.feed("Answer. <think>still thinking") + visible.flush() == "Answer."
+    assert strip_thinking("Answer. <think>see [Code/X.cpp:1-5]") == "Answer."
+
+
+def test_think_filter_holds_back_whitespace_until_text_follows():
+    visible = ThinkFilter()
+    assert visible.feed("Rings  ") == "Rings"
+    assert visible.feed("\n") == ""
+    assert visible.feed("are found.\n\n") == "  \nare found."
+    assert visible.flush() == ""
+
+
+class _StreamingClient:
+    def __init__(self, parts, fail_after=None):
+        self.parts, self.fail_after, self.calls = parts, fail_after, []
+
+    def chat(self, model, messages, stream=False, **kwargs):
+        self.calls.append(stream)
+        if not stream:
+            return {"message": {"content": "".join(self.parts)}}
+
+        def generate():
+            for i, part in enumerate(self.parts):
+                if i == self.fail_after:
+                    raise ConnectionError("Ollama stopped")
+                yield {"message": {"content": part}}
+
+        return generate()
+
+
+def _ollama(fake):
+    class _Fake(OllamaClient):
+        def _client(self):
+            return fake
+
+    return _Fake("qwen3:1.7b")
+
+
+def test_ask_streams_the_answer_without_thinking():
+    fake = _StreamingClient(["<thi", "nk>hmm</th", "ink>\n\nRings ", "are found."])
+    pieces = []
+
+    answer = _ollama(fake).ask("q", "c", on_text=pieces.append)
+
+    assert "".join(pieces) == answer == "Rings are found."
+    assert fake.calls == [True]
+    assert _ollama(fake).ask("q", "c") == answer  # not streamed without on_text
+
+
+def test_an_error_while_streaming_is_a_request_error():
+    pieces = []
+    with pytest.raises(OllamaRequestError, match="Ollama stopped"):
+        _ollama(_StreamingClient(["Rings ", "are"], fail_after=1)).ask(
+            "q", "c", on_text=pieces.append
+        )
+    assert pieces == ["Rings"]  # the space waits for the next word
+
+
+def test_an_error_in_on_text_is_not_an_ollama_error():
+    def broken_pipe(text):
+        raise BrokenPipeError("closed")
+
+    with pytest.raises(BrokenPipeError):
+        _ollama(_StreamingClient(["Rings."])).ask("q", "c", on_text=broken_pipe)
+
+
+def test_answer_question_shows_the_context_before_streaming():
+    events = []
+
+    class Search:
+        def search(self, query, top_k, mode):
+            return [_result(0, 100)]
+
+    fake = _StreamingClient(["Rings ", "are found [f0.cpp:1-2]."])
+    result = answer_question(
+        "q",
+        Search(),
+        _ollama(fake),
+        on_context=lambda context: events.append(("context", "[SOURCE 1]" in context)),
+        on_text=lambda text: events.append(("text", text)),
+    )
+
+    assert events == [("context", True), ("text", "Rings"), ("text", " are found [f0.cpp:1-2].")]
+    assert result.answer == "Rings are found [f0.cpp:1-2]."
+    assert result.citations

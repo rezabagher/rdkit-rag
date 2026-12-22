@@ -5,6 +5,7 @@ provider supported in this MVP - no cloud APIs, no provider abstraction.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 SYSTEM_PROMPT = """You are an assistant helping a developer understand the RDKit source code.
 
@@ -25,8 +26,10 @@ Rules:
 
 # Reasoning models (qwen3, deepseek-r1, ...) may emit their chain of thought
 # inline as <think>...</think> depending on the Ollama version. That is not
-# part of the answer, so strip it.
-_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+# part of the answer, so strip it. A block left open (the reply was cut off
+# while thinking) is dropped to the end.
+_THINK_RE = re.compile(r"<think>.*?(?:</think>|\Z)", re.DOTALL | re.IGNORECASE)
+_TAG_RE = {tag: re.compile(re.escape(tag), re.IGNORECASE) for tag in ("<think>", "</think>")}
 
 
 class OllamaUnavailableError(Exception):
@@ -57,6 +60,65 @@ def _normalize_model_name(name: str) -> str:
 
 def strip_thinking(text: str) -> str:
     return _THINK_RE.sub("", text).strip()
+
+
+class ThinkFilter:
+    """strip_thinking for text that arrives in pieces: feed() returns the
+    part that can be shown now, so the pieces add up to strip_thinking of
+    the whole text. A <think> block is hidden even when a tag is split
+    across pieces. Whitespace at the start is dropped (it usually follows
+    </think>), and whitespace is held back until more text follows it."""
+
+    _OPEN, _CLOSE = "<think>", "</think>"
+
+    def __init__(self) -> None:
+        self._pending = ""
+        self._thinking = False
+        self._started = False
+        self._space = ""
+
+    def feed(self, text: str) -> str:
+        self._pending += text
+        shown = []
+        while True:
+            tag = self._CLOSE if self._thinking else self._OPEN
+            # Not self._pending.lower().find(tag): lower() can change the
+            # length of a string ("İ"), and so every position after it.
+            match = _TAG_RE[tag].search(self._pending)
+            if match is None:
+                break
+            if not self._thinking:
+                shown.append(self._pending[: match.start()])
+            self._pending = self._pending[match.end() :]
+            self._thinking = not self._thinking
+        # Hold back an ending that could be the start of a tag.
+        keep = next(
+            (
+                n
+                for n in range(min(len(tag) - 1, len(self._pending)), 0, -1)
+                if self._pending[-n:].lower() == tag[:n]
+            ),
+            0,
+        )
+        if not self._thinking:
+            shown.append(self._pending[: len(self._pending) - keep])
+        self._pending = self._pending[len(self._pending) - keep :]
+        return self._show("".join(shown))
+
+    def flush(self) -> str:
+        """The rest once the text is complete (an unclosed <think> block
+        stays hidden, and so does whitespace at the end)."""
+        rest, self._pending = ("" if self._thinking else self._pending), ""
+        return self._show(rest)
+
+    def _show(self, text: str) -> str:
+        if not self._started:
+            text = text.lstrip()
+            self._started = bool(text)
+        text = self._space + text
+        shown = text.rstrip()
+        self._space = text[len(shown) :]
+        return shown
 
 
 class OllamaClient:
@@ -128,22 +190,43 @@ class OllamaClient:
         content = _field(message, "content") if message is not None else None
         return strip_thinking(content or "")
 
-    def ask(self, question: str, context: str) -> str:
+    def ask(self, question: str, context: str, on_text: Callable[[str], None] | None = None) -> str:
+        """The answer to a question about the context. With on_text, the
+        answer is streamed: on_text receives each new piece of it (without
+        any thinking) as the model writes it."""
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": f"Repository context:\n\n{context}\n\nQuestion: {question}",
+            },
+        ]
         try:
             client = self._client()
-            response = client.chat(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {
-                        "role": "user",
-                        "content": f"Repository context:\n\n{context}\n\nQuestion: {question}",
-                    },
-                ],
-            )
+            if on_text is None:
+                response = client.chat(model=self.model, messages=messages)
+                message = _field(response, "message")
+                content = _field(message, "content") if message is not None else None
+                return strip_thinking(content or "")
+            parts = iter(client.chat(model=self.model, messages=messages, stream=True))
         except Exception as e:
             raise OllamaRequestError(f"Ollama request failed: {e}") from e
 
-        message = _field(response, "message")
-        content = _field(message, "content") if message is not None else None
-        return strip_thinking(content or "")
+        pieces, visible = [], ThinkFilter()
+        while True:
+            try:
+                part = next(parts, None)
+            except Exception as e:
+                raise OllamaRequestError(f"Ollama request failed: {e}") from e
+            if part is None:
+                break
+            message = _field(part, "message")
+            piece = (_field(message, "content") if message is not None else None) or ""
+            pieces.append(piece)
+            # Outside the try: an error in on_text (a closed pipe) is not
+            # an Ollama error.
+            if shown := visible.feed(piece):
+                on_text(shown)
+        if shown := visible.flush():
+            on_text(shown)
+        return strip_thinking("".join(pieces))

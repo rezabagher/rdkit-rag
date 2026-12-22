@@ -8,6 +8,10 @@ All notable changes to rdkit-rag are listed here. The format follows
 
 ### Added
 
+- `ask` streams the answer: it is printed as the model writes it instead of
+  all at once at the end. A reasoning model's thinking stays hidden, and
+  the sources and citation check follow the complete answer.
+
 - Plain-English descriptions of code in the embeddings: `index` embeds each
   implementation chunk together with a one- or two-sentence description.
   Descriptions for 14,157 chunks of RDKit master `1e3589427` (written by

@@ -292,9 +292,9 @@ rdkit-rag ask "How does RDKit sanitize a molecule?" --top-k 8 --show-context
 ```
 
 Retrieves relevant chunks, builds a bounded context window, sends it to the
-local Ollama model along with the question, and prints the answer followed
-by the exact sources it was grounded in and a check of the answer's
-citations:
+local Ollama model along with the question, and prints the answer as the
+model writes it (a reasoning model's thinking is not shown), followed by
+the exact sources it was grounded in and a check of the answer's citations:
 
 ```
 ANSWER

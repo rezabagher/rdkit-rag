@@ -117,7 +117,11 @@ with qwen3:1.7b.
   embedding model loaded on 127.0.0.1; `search` and `ask` use it when it
   runs. A `search` command takes 0.5 s instead of 5.7 s (the search itself
   0.05 s), and the server reloads the index after `rdkit-rag index`.
-- [ ] **Streaming answers** from Ollama.
+- [x] **Streaming answers**: `ask` prints the answer as Ollama writes it,
+  with any `<think>` block hidden. In a run with qwen3:1.7b the first words
+  appeared after 14 s of hidden thinking instead of the whole answer
+  after 23 s (both counted from the end of the search). The citation check
+  runs once the answer is complete.
 - [x] **Citation check**: `ask` compares every `file:lines` in the answer
   with the chunks in the context and lists citations of code the model was
   not shown. `qwen3:1.7b` never cited until each source showed the citation
