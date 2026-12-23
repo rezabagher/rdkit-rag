@@ -1,12 +1,11 @@
-"""Orchestrates the indexing pipeline: scan -> chunk -> embed -> save.
-
-Indexing is incremental. Scanning and chunking the whole repository takes
-seconds; embedding takes minutes. So every run re-chunks everything, then
-reuses the stored embedding of any chunk whose embedded text is unchanged
-and embeds only new or changed chunks. The result is the same as a full
-rebuild, but updating after a typical merge embeds only a few dozen chunks.
+"""Build the index, or update it after the repository changes.
 
 Pseudocode:
+
+    WHY re-chunk everything but reuse vectors: scanning and chunking the
+        whole repository take seconds, embedding takes minutes; the
+        result equals a full rebuild, and an update after a typical
+        merge embeds only a few dozen chunks
 
     INDEX(repository):
         list every supported, non-ignored, non-binary file

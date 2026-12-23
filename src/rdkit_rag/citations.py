@@ -1,12 +1,10 @@
 """Check the citations in an answer against the context the model was given.
 
-The prompt asks the model to cite claims as [file_path:start_line-end_line].
-A small local model sometimes cites a file it was not shown, or lines outside
-the chunk it saw. Every `file:lines` reference in the answer is compared with
-the chunks in the context, so the user can see which citations are backed by
-code the model actually read.
-
 Pseudocode:
+
+    WHY: a small local model sometimes cites a file it was not shown, or
+        lines outside the chunk it saw; the check shows the user which
+        citations are backed by code the model actually read
 
     CHECK(answer, context chunks):
         FOR EACH distinct file:lines in the answer that names a source file:

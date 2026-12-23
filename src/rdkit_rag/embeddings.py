@@ -1,7 +1,4 @@
-"""Local embedding generation using sentence-transformers.
-
-There is only one embedding implementation in this MVP, so this is a plain
-class rather than an abstract provider interface.
+"""Turn chunks and questions into vectors with a local sentence-transformers model.
 
 Pseudocode:
 

@@ -1,10 +1,8 @@
-"""Environment-based configuration for rdkit-rag.
-
-Everything is configured through environment variables (optionally loaded
-from a .env file). No API keys are required since indexing and answering
-both run entirely locally.
+"""Settings for rdkit-rag, read from environment variables.
 
 Pseudocode:
+
+    no API keys: indexing and answering both run locally
 
     read a .env file from the current folder (or a parent), IF there is one
     FOR EACH setting:

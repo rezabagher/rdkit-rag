@@ -1,5 +1,4 @@
-"""Minimal client for a local Ollama server. Ollama is the only LLM
-provider supported in this MVP - no cloud APIs, no provider abstraction.
+"""Client for a local Ollama server, the only LLM provider (no cloud APIs).
 
 Pseudocode:
 

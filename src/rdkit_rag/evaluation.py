@@ -1,18 +1,10 @@
-"""Retrieval evaluation: run a fixed question set through search and report
-Recall@k and MRR, so changes to chunking or ranking can be compared against
-a baseline number.
-
-A question set is a TOML file. The built-in RDKit set ships with the
-package (src/rdkit_rag/data/rdkit_questions.toml). Each question
-lists the chunks that answer it, as a file plus an optional symbol name.
-
-Metrics, over the first max(ks) results of each question:
-- Recall@k: fraction of questions with at least one relevant chunk in the
-  top k. Most questions have a single relevant location, so this equals the
-  usual recall; with several, any one of them counts.
-- MRR: mean of 1/rank of the first relevant chunk (0 when none is found).
+"""Measure search quality on a fixed question set (Recall@k and MRR).
 
 Pseudocode:
+
+    WHY: so a change to chunking or ranking can be compared with a
+        baseline number
+    the built-in RDKit set ships with the package (data/rdkit_questions.toml)
 
     LOAD(question set):
         read the TOML file: each question has an id, a category

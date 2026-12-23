@@ -1,14 +1,9 @@
-"""Search over the locally stored index: vector (cosine), keyword (BM25), or
-both combined with reciprocal rank fusion ("hybrid", the default). Hybrid
-search also follows code names mentioned in the top documentation and header
-results to their definitions (see linking.py). In every mode, results are
-annotated with the Python names bound to them and, for Boost.Python wrapper
-code, the C++ implementation it calls.
-
-This is intentionally not optimized for millions of vectors - it's an MVP
-for searching a single repository's worth of chunks in memory.
+"""Search the stored index: vector, keyword, or both (hybrid, the default).
 
 Pseudocode:
+
+    the whole index is searched in memory: fine for one repository,
+        not built for millions of vectors
 
     SEARCH(query, mode):
         load the index on the first search and keep it in memory

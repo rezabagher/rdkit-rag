@@ -1,27 +1,14 @@
-"""Definition links: follow code names mentioned in documentation and
-headers to the code that defines them.
-
-A plain-English question ("How does RDKit find the smallest set of smallest
-rings?") is usually matched best by text that explains the concept: a
-section of the RDKit Book or a commented declaration in a header. Those
-texts name the functions involved (``findSSSR``, ``SanitizeMol``), but the
-definitions themselves are written in code vocabulary and rank poorly. So
-after hybrid search, the code names mentioned in the top documentation and
-header results are looked up in a table of definitions, and the defining
-chunks are merged into the ranking.
-
-On the built-in benchmark this raised concept-question Recall@10 from 0.27 to
-0.43, and from 0.33 to 0.44 on 18 held-out questions written afterwards
-(eval/heldout_questions.toml).
-
-Docs often use Python names (``GetSSSR``) whose C++ code has another name
-(``MolOps::findSSSR``). Those are resolved through the Boost.Python
-registrations in the ``Wrap/`` directories: ``python::def("GetSSSR",
-getSSSR, ...)`` binds the name to a wrapper function, and the wrapper's body
-calls the implementation. That raised concept Recall@10 further to 0.50
-(held-out: MRR 0.32 -> 0.37, Recall@10 unchanged).
+"""Definition links: follow code names in docs and headers to the code that defines them.
 
 Pseudocode:
+
+    WHY: a plain-English question matches explaining text best (the RDKit
+        Book, a commented header); that text names the functions
+        involved, but the definitions are written in code words and
+        rank poorly
+    WHY bindings: docs often use the Python name (GetSSSR) of C++ code
+        with another name (MolOps::findSSSR)
+    measured gains: see ROADMAP.md
 
     BUILD(chunks):                              (once per index)
         FOR EACH implementation chunk with a name:

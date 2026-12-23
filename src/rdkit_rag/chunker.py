@@ -1,19 +1,9 @@
-"""Split source and documentation files into meaningful chunks.
-
-Each language gets its own small, purpose-built chunker rather than one
-universal fixed-size splitter:
-
-- Python: parsed with the ``ast`` module (functions, classes, methods).
-- C/C++: a lightweight heuristic (signature detection + brace counting on
-  comment/string-stripped lines), falling back to line-based chunks when
-  parsing is uncertain.
-- Markdown/RST: split by headings.
-
-In every language, lines that don't belong to a detected symbol (module
-docstrings, top-level code, class declarations in headers, ...) are still
-indexed as "gap" chunks so no meaningful content is silently dropped.
+"""Split source and documentation files into chunks.
 
 Pseudocode:
+
+    WHY one chunker per language: a function or a doc section is what
+        people search for, and fixed-size pieces would cut it apart
 
     CHUNK(file):
         read the file as text

@@ -1,18 +1,9 @@
-"""BM25 keyword search over chunks, plus rank fusion with vector search.
-
-Embeddings are good at meaning ("how are rings perceived?") but often miss
-exact identifiers such as ``MolToSmiles`` or ``sanitizeMol``. BM25 scores
-chunks by how often the query's words appear in them, weighted by how rare
-each word is across the index, which is exactly what identifier lookups need.
-
-Code-aware tokenization: identifiers are kept whole and also split into
-their camelCase / snake_case parts, so ``MolToSmiles`` matches a query for
-"MolToSmiles" as well as one mentioning "smiles".
-
-The BM25 weights are precomputed into a sparse (chunks x terms) matrix, so a
-query is one sparse column slice and a sum.
+"""BM25 keyword search over chunks, and rank fusion with vector search.
 
 Pseudocode:
+
+    WHY: embeddings find meaning ("how are rings perceived?") but often
+        miss exact identifiers (MolToSmiles, sanitizeMol); BM25 finds them
 
     TOKENIZE(text):
         split it into words and identifiers

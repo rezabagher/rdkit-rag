@@ -1,9 +1,4 @@
-"""Plain local storage: chunks.jsonl + embeddings.npy + index_metadata.json.
-
-All writes are atomic (temporary file + rename).
-
-Kept as simple functions rather than a Store class/interface - there's only
-one storage backend in this MVP (the local filesystem).
+"""Save and load the index files: chunks.jsonl, embeddings.npy, index_metadata.json.
 
 Pseudocode:
 
