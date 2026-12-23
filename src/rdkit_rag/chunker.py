@@ -12,6 +12,27 @@ universal fixed-size splitter:
 In every language, lines that don't belong to a detected symbol (module
 docstrings, top-level code, class declarations in headers, ...) are still
 indexed as "gap" chunks so no meaningful content is silently dropped.
+
+Pseudocode:
+
+    CHUNK(file):
+        read the file as text
+        IF Python:
+            parse it; each top-level function and each method of a
+                top-level class is a chunk
+            the rest of a class body is a chunk named after the class
+            IF it does not parse: cut it into fixed-size pieces
+        IF C or C++:
+            blank out comments and strings, so braces can be counted
+            find function signatures and follow their braces to the end
+            IF no function is found: cut the file into overlapping pieces
+        IF Markdown or reStructuredText:
+            each section, from one heading to the next, is a chunk
+            text before the first heading is a chunk with no name
+        FOR code: lines outside any function become "gap" chunks
+            (unless they are almost empty)
+        cut any chunk longer than the line limit into pieces of the same name
+        give each chunk an id made from its file, name and line range
 """
 
 from __future__ import annotations

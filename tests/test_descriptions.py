@@ -1,3 +1,20 @@
+"""Tests for plain-English descriptions of code.
+
+Pseudocode:
+
+    CHECK the key ignores line numbers but changes with the code
+    CHECK only implementation chunks get a description, placed before the
+        code in the embedding text
+    CHECK loading skips the header and a cut-off last line, local
+        descriptions override shipped ones, and the shipped file installs
+    CHECK describe skips described or repeated code, appends each
+        description as it is written, and stops after repeated failures
+    INDEX a small repository with descriptions:
+        CHECK they are embedded but never stored as code or keyword-searched
+        CHECK a new description re-embeds only its chunk
+    RUN the describe command, with and without an index
+"""
+
 import gzip
 import json
 from pathlib import Path

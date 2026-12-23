@@ -16,6 +16,24 @@ file. They come from two files:
 - the one shipped with rdkit-rag, for the RDKit code it was generated from;
 - one written by `rdkit-rag describe` in the index directory, for code the
   shipped file doesn't cover. Local descriptions take precedence.
+
+Pseudocode:
+
+    ATTACH(chunks):                             (during index)
+        IF RDKIT_RAG_DESCRIPTIONS is off: attach none
+        take the shipped descriptions, with the local ones overriding them
+        FOR EACH implementation chunk (not docs, headers or tests):
+            work out its key: a hash of its file, symbol and code
+                (no line numbers)
+            attach the description stored under that key, IF any
+
+    DESCRIBE(chunks):                           (rdkit-rag describe)
+        pick the implementation chunks with no description, each code once
+        FOR EACH of them:
+            ask the local model for one or two sentences about the code
+            IF the connection drops: retry a few times, then stop
+            append its key and description to the local file at once
+                (so a stopped run keeps everything written so far)
 """
 
 from __future__ import annotations

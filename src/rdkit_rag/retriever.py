@@ -7,6 +7,21 @@ code, the C++ implementation it calls.
 
 This is intentionally not optimized for millions of vectors - it's an MVP
 for searching a single repository's worth of chunks in memory.
+
+Pseudocode:
+
+    SEARCH(query, mode):
+        load the index on the first search and keep it in memory
+        IF vector:  embed the query; RETURN the chunks most similar to it
+        IF keyword: RETURN the best BM25 chunks
+        IF hybrid:
+            take the top candidates of both
+            merge the two rankings (reciprocal rank fusion)
+            follow code names in the top docs and headers to their definitions
+            merge that ranking with the definitions (a second fusion)
+        FOR EACH result:
+            attach the Python names bound to it
+            AND, for wrapper code, the C++ function it calls
 """
 
 from __future__ import annotations
@@ -210,7 +225,7 @@ class Retriever:
         fused = reciprocal_rank_fusion([[i for i, _ in vector_hits], [i for i, _ in keyword_hits]])
 
         # Merge in the definitions of code names that the top doc/header
-        # results mention, as a third ranking.
+        # results mention, fusing them with the hybrid ranking.
         ranking = [i for i, _ in fused]
         links = {}
         for link in self.definitions.links(ranking):

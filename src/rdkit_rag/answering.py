@@ -1,4 +1,23 @@
-"""Build context from retrieved chunks and produce a cited answer via Ollama."""
+"""Build context from retrieved chunks and produce a cited answer via Ollama.
+
+Pseudocode:
+
+    ANSWER(question):
+        search for the question
+        build the context from the top results, each with the citation to
+            copy, its file, symbol, Python names, the implementation a
+            wrapper calls, lines and code, up to 12,000 characters
+            the first result that does not fit is cut to the lines that
+            fit (and its line range shrunk to match), IF at least 200
+            characters are left or it is the top result; the rest are
+            dropped
+        show the context to the caller
+        ask the model with the context, the question and a reminder to
+            cite file and lines
+            pass each piece of the answer to the caller as it arrives
+        check every file:lines in the answer against the context chunks
+        RETURN the answer, the sources, the context and the citation check
+"""
 
 from __future__ import annotations
 

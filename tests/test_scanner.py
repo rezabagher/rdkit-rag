@@ -1,3 +1,15 @@
+"""Tests for finding the files to index.
+
+Pseudocode:
+
+    make a folder with Python, C++, unsupported, oversized and build files
+    CHECK only supported files outside build folders and under the size
+        limit are found, as repository-relative paths
+    IN a git repository:
+        CHECK .gitignore'd files are skipped
+        CHECK a folder that an enclosing repository ignores is still walked
+"""
+
 from pathlib import Path
 
 from rdkit_rag.scanner import scan_repository

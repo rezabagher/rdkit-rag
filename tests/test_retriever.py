@@ -1,3 +1,13 @@
+"""Tests for vector search over the stored index.
+
+Pseudocode:
+
+    CHECK cosine search orders by similarity and handles asking for no results
+    index a few chunks with a fake embedding model
+    CHECK the most relevant chunk comes first
+    CHECK an index whose rows do not match its chunks is rejected
+"""
+
 from pathlib import Path
 
 import numpy as np

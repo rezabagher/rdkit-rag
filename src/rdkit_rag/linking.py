@@ -20,6 +20,25 @@ registrations in the ``Wrap/`` directories: ``python::def("GetSSSR",
 getSSSR, ...)`` binds the name to a wrapper function, and the wrapper's body
 calls the implementation. That raised concept Recall@10 further to 0.50
 (held-out: MRR 0.32 -> 0.37, Recall@10 unchanged).
+
+Pseudocode:
+
+    BUILD(chunks):                              (once per index)
+        FOR EACH implementation chunk with a name:
+            record name -> chunk, preferring library code over wrapper,
+            demo and test code
+        FOR EACH line in a wrapper file that gives a C++ function a Python name:
+            find the bound C++ function
+            IF it is a wrapper helper: follow its body to the RDKit call
+            record Python name -> implementation
+                (drop a name bound to different code in different places)
+
+    LINKS(ranking):                             (each hybrid search)
+        take the first 3 documentation or header chunks in the top 20
+        FOR EACH name in them that looks like code (camelCase, snake_case):
+            find its definition: same-named C++ library code first,
+            then the Python binding, then any other definition
+        RETURN the definitions, most mentioned first
 """
 
 from __future__ import annotations

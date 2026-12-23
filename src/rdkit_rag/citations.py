@@ -5,6 +5,20 @@ A small local model sometimes cites a file it was not shown, or lines outside
 the chunk it saw. Every `file:lines` reference in the answer is compared with
 the chunks in the context, so the user can see which citations are backed by
 code the model actually read.
+
+Pseudocode:
+
+    CHECK(answer, context chunks):
+        FOR EACH distinct file:lines in the answer that names a source file:
+            find the context chunks from that file, ignoring case and
+                ./ or ../ in front: the same path, ELSE a file path that
+                ends with the cited one, ELSE one the citation ends with
+                (so Code/... or a GitHub URL still matches)
+            IF no context chunk is from that file:      file not in context
+            ELSE IF the path matches several files:     ambiguous
+            ELSE IF the lines overlap a chunk it saw:   supported
+            ELSE:                                       lines not in context
+        RETURN the citations with their status, in order
 """
 
 from __future__ import annotations

@@ -1,3 +1,19 @@
+"""Tests for incremental indexing.
+
+Pseudocode:
+
+    make a small repository and a fake embedding model that counts calls
+    index it:                       CHECK every chunk is embedded
+    index again, unchanged:         CHECK nothing is embedded and the
+                                    model is never loaded
+    edit one file, index:           CHECK only its chunks are embedded and
+                                    the result equals a full rebuild
+    add and delete files:           CHECK rows stay aligned with chunks
+    --force or a different model:   CHECK everything is embedded again
+    a broken old index:             CHECK it is rebuilt, not an error
+    CHECK the metadata counts, and that no temporary files are left
+"""
+
 import hashlib
 from pathlib import Path
 

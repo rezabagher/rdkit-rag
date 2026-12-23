@@ -3,6 +3,15 @@
 Everything is configured through environment variables (optionally loaded
 from a .env file). No API keys are required since indexing and answering
 both run entirely locally.
+
+Pseudocode:
+
+    read a .env file from the current folder (or a parent), IF there is one
+    FOR EACH setting:
+        use its environment variable IF set, ELSE the default:
+        embedding model, Ollama model and host, index folder, size limits,
+        search server URL, descriptions on or off
+    the index files have fixed names inside the index folder
 """
 
 from __future__ import annotations

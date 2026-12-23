@@ -11,6 +11,28 @@ their camelCase / snake_case parts, so ``MolToSmiles`` matches a query for
 
 The BM25 weights are precomputed into a sparse (chunks x terms) matrix, so a
 query is one sparse column slice and a sum.
+
+Pseudocode:
+
+    TOKENIZE(text):
+        split it into words and identifiers
+        keep each identifier whole AND add its camelCase / snake_case parts
+        lowercase and stem the words (so "rings" meets "ring")
+
+    BUILD(chunks):
+        FOR EACH chunk:
+            count the tokens of its path and symbol (twice) and its content
+        weight each (chunk, term) by BM25: frequent in the chunk, rare overall
+        weigh test files down
+        store the weights as a sparse chunks x terms matrix
+
+    SEARCH(query):
+        add up the weights of the query's terms for every chunk
+        RETURN the best-scoring chunks
+
+    FUSE(rankings):                             (hybrid search)
+        each chunk scores the sum of 1 / (K + its rank) over the rankings
+        RETURN the chunks by that score
 """
 
 from __future__ import annotations

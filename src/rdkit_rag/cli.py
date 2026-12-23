@@ -1,4 +1,49 @@
-"""CLI entrypoints for rdkit-rag: index, describe, search, ask, serve, eval."""
+"""CLI entrypoints for rdkit-rag: index, describe, search, ask, serve, eval.
+
+Pseudocode:
+
+    read the settings from the environment (and a .env file)
+
+    index REPOSITORY:
+        build or update the index (see indexer.py) and print the counts
+
+    describe:
+        stop IF there is no index yet
+        find implementation chunks that have no description yet
+        stop IF there are none
+        check that Ollama runs and has the model
+        write a description for each, saving each one at once (resumable)
+        tell the user to run index again to embed them
+
+    search QUESTION:
+        IF a search server runs for this index:
+            ask the server
+        ELSE:
+            search in this process
+        print each result: score, file, symbol, Python names, the
+            implementation a wrapper calls, lines, code
+
+    ask QUESTION:
+        check that Ollama runs and has the model
+        search, and build the context from the top results
+        print the context (with --show-context), then the ANSWER heading
+        print the answer piece by piece as the model writes it
+        print the sources and the citation check
+        ON Ctrl-C: print "Stopped."
+        ON a closed pipe (ask ... | head): exit quietly
+
+    serve:
+        take the port, then load the index and the embedding model
+        answer searches until Ctrl-C
+
+    eval [QUESTION SET]:
+        load the questions (the built-in set by default)
+        warn about questions whose answer is not in the index
+        FOR EACH search mode:
+            search every question and note the rank of its answer
+        print Recall@k and MRR per mode and category
+        (and write them as JSON with --output)
+"""
 
 from __future__ import annotations
 

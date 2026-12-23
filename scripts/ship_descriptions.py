@@ -9,6 +9,16 @@ implementation chunk of that checkout, sorted by key, so the file is the
 same every time it is built from the same descriptions.
 
 usage: python scripts/ship_descriptions.py --model MODEL [DESCRIPTIONS.jsonl]
+
+Pseudocode:
+
+    IF there is no index: stop
+    take the descriptions from the given file, ELSE the shipped and local ones
+    keep only the descriptions of implementation chunks in the index
+    write the shipped file:
+        a header (RDKit commit, model, prompt, count)
+        then one line per chunk with its key and description, sorted by key
+        gzipped without a timestamp (the same input gives the same file)
 """
 
 from __future__ import annotations

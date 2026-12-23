@@ -1,3 +1,16 @@
+"""Tests for splitting files into chunks.
+
+Pseudocode:
+
+    FOR EACH language (Python, C++, Markdown, reStructuredText):
+        chunk a small made-up file
+        CHECK the chunk names and line ranges
+    CHECK the edge cases: code outside functions is kept, long functions
+        are split, a file that does not parse falls back to fixed pieces,
+        Catch2 TEST_CASEs, templates, constructors, digit separators,
+        headings inside code fences, and a regex that cannot hang
+"""
+
 from rdkit_rag.chunker import chunk_cpp, chunk_markdown, chunk_python
 
 PY_SOURCE = """\
