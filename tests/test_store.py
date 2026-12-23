@@ -1,3 +1,14 @@
+"""Tests for saving and loading the index files.
+
+Pseudocode:
+
+    CHECK chunks, embeddings and metadata survive save and load
+    CHECK a missing chunks file gives no chunks, and truncated or old
+        metadata loads (or counts as missing)
+    CHECK a failed write keeps the previous file, and file names stay
+        as given
+"""
+
 from pathlib import Path
 
 import numpy as np

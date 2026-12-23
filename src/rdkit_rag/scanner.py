@@ -1,4 +1,19 @@
-"""Recursively scan a local repository for supported source files."""
+"""Recursively scan a local repository for supported source files.
+
+Pseudocode:
+
+    SCAN(repository):
+        IF it is a git checkout:
+            take the files git knows (tracked or untracked, not ignored)
+        ELSE (or IF git lists nothing useful):
+            walk every folder
+        keep a file only IF:
+            its extension is Python, C/C++, Markdown or reStructuredText
+            AND it is not inside an ignored folder (.git, build, .venv, ...)
+            AND it is not larger than the size limit
+            AND it does not look binary
+        RETURN the kept paths, relative to the repository, sorted
+"""
 
 from __future__ import annotations
 

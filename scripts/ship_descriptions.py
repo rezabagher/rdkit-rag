@@ -1,12 +1,16 @@
 """Build the descriptions file shipped with rdkit-rag.
 
-Takes the descriptions available for the indexed RDKit checkout (the
-shipped ones plus those written by `rdkit-rag describe`, or only those in
-DESCRIPTIONS.jsonl if given) and writes
-src/rdkit_rag/data/descriptions.jsonl.gz: a header line (RDKit commit,
-model, prompt) followed by one {"key", "description"} row per
-implementation chunk of that checkout, sorted by key, so the file is the
-same every time it is built from the same descriptions.
+Pseudocode:
+
+    output: src/rdkit_rag/data/descriptions.jsonl.gz
+
+    IF there is no index: stop
+    take the descriptions from the given file, ELSE the shipped and local ones
+    keep only the descriptions of implementation chunks in the index
+    write the shipped file:
+        a header (RDKit commit, model, prompt, count)
+        then one line per chunk with its key and description, sorted by key
+        gzipped without a timestamp (the same input gives the same file)
 
 usage: python scripts/ship_descriptions.py --model MODEL [DESCRIPTIONS.jsonl]
 """

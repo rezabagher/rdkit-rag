@@ -1,5 +1,23 @@
-"""Minimal client for a local Ollama server. Ollama is the only LLM
-provider supported in this MVP - no cloud APIs, no provider abstraction.
+"""Client for a local Ollama server, the only LLM provider (no cloud APIs).
+
+Pseudocode:
+
+    CHECK AVAILABLE:
+        list the server's models (error IF it does not answer)
+        error IF the model (":latest" when untagged) is not among them
+
+    ASK(question, context):                     (rdkit-rag ask)
+        send the system prompt, the context and the question
+        stream the reply; FOR EACH piece:
+            hide anything between <think> and </think>,
+                even when a tag is split across pieces
+            hold back trailing spaces until more text follows
+            pass the visible text on as soon as it arrives
+        RETURN all the visible text
+        any server error, also mid-reply, is reported as an Ollama error
+
+    COMPLETE(prompt):                           (rdkit-rag describe)
+        one short reply: no system prompt, thinking off, temperature 0
 """
 
 from __future__ import annotations

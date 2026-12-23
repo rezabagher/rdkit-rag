@@ -1,10 +1,39 @@
-"""Orchestrates the indexing pipeline: scan -> chunk -> embed -> save.
+"""Build the index, or update it after the repository changes.
 
-Indexing is incremental. Scanning and chunking the whole repository takes
-seconds; embedding takes minutes. So every run re-chunks everything, then
-reuses the stored embedding of any chunk whose embedded text is unchanged
-and embeds only new or changed chunks. The result is the same as a full
-rebuild, but updating after a typical merge embeds only a few dozen chunks.
+Pseudocode:
+
+    WHY re-chunk everything but reuse vectors: scanning and chunking the
+        whole repository take seconds, embedding takes minutes; the
+        result equals a full rebuild, and an update after a typical
+        merge embeds only a few dozen chunks
+
+    INDEX(repository):
+        list every supported, non-ignored, non-binary file
+        FOR EACH file:
+            split it into chunks (functions, classes, doc sections)
+        attach a plain-English description to each implementation chunk
+            that has one (shipped file first, local file overrides;
+            none IF RDKIT_RAG_DESCRIPTIONS is off)
+
+        load the embeddings of the previous index
+        IF the embedding model changed OR --force was given:
+            forget them
+
+        FOR EACH chunk:
+            build its embedding text (file, symbol, lines, description, code)
+            IF the previous index has a vector for exactly this text:
+                reuse it
+            ELSE:
+                mark the chunk to be embedded
+
+        IF any chunk is marked:
+            load the embedding model
+            embed the marked chunks
+
+        save the chunks, the embeddings and the keyword index
+        save the metadata LAST
+            (IF a save fails part-way, the files no longer match, and
+            the next run rebuilds instead of reusing old embeddings)
 """
 
 from __future__ import annotations

@@ -1,3 +1,19 @@
+"""Tests for the local search server and its client.
+
+Pseudocode:
+
+    CHECK results survive the JSON round trip unchanged
+    CHECK server errors are raised again on the client
+    CHECK the server reloads a rebuilt index and keeps the model
+    CHECK connect uses only a server for the same index, can be turned
+        off, ignores remote hosts, returns quickly when none runs, and
+        treats another program on the port as no server
+    CHECK the client ignores proxy settings
+    CHECK requests for other host names, bad requests and cross-origin
+        requests are refused
+    CHECK an idle connection does not block other clients
+"""
+
 import os
 import socket
 import socketserver

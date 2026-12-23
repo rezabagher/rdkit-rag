@@ -1,3 +1,18 @@
+"""Tests for keyword (BM25) search and rank fusion.
+
+Pseudocode:
+
+    CHECK tokenizing keeps identifiers whole, adds their parts, stems words
+    CHECK test files are recognized and rank below implementation code
+    CHECK BM25 finds an exact identifier first, uses paths and symbols,
+        and finds nothing when no word is shared
+    CHECK the index survives save and load
+    CHECK rank fusion rewards chunks that both rankings agree on
+    CHECK hybrid search finds an identifier that vector search misses
+    CHECK keyword mode never loads the embedding model, and a missing or
+        stale keyword index is rebuilt
+"""
+
 from pathlib import Path
 
 import numpy as np

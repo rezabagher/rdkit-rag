@@ -1,9 +1,18 @@
-"""Plain local storage: chunks.jsonl + embeddings.npy + index_metadata.json.
+"""Save and load the index files: chunks.jsonl, embeddings.npy, index_metadata.json.
 
-All writes are atomic (temporary file + rename).
+Pseudocode:
 
-Kept as simple functions rather than a Store class/interface - there's only
-one storage backend in this MVP (the local filesystem).
+    SAVE(index):
+        chunks     -> chunks.jsonl          (one chunk per line)
+        embeddings -> embeddings.npy        (one row per chunk, same order)
+        metadata   -> index_metadata.json   (repository, commit, model, counts)
+        write each to a temporary file first, then rename it,
+            so a failed write never leaves half a file
+
+    LOAD(index):
+        read the three files back
+        a missing chunks file gives no chunks
+        missing or unreadable metadata gives "no metadata"
 """
 
 from __future__ import annotations

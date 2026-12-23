@@ -1,3 +1,17 @@
+"""Tests for the retrieval benchmark.
+
+Pseudocode:
+
+    CHECK a target matches only chunks in its file (and symbol)
+    CHECK the rank uses any of a question's targets
+    CHECK Recall@k and MRR on hand-made ranks
+    CHECK loading accepts good question sets and rejects bad ones,
+        and the built-in set is well formed
+    CHECK targets missing from the index are reported
+    RUN the eval command end to end (keyword mode, from any folder,
+        --output, short commit hashes, truncated metadata)
+"""
+
 import hashlib
 import json
 from pathlib import Path

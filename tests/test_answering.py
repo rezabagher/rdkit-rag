@@ -1,3 +1,27 @@
+"""Tests for building the context and streaming answers.
+
+Pseudocode:
+
+    CONTEXT:
+        give the context builder more results than fit
+        CHECK it stays under the limit, keeps at least part of the top
+            result, shrinks a cut result's line range, and lists as
+            sources only what the model saw
+        CHECK Python names and called implementations are in the context
+    OLLAMA CLIENT:
+        CHECK model names must match exactly (qwen3:8b is not qwen3:1.7b)
+        CHECK an error while creating the client is an Ollama error
+    THINKING:
+        split a sample reply at every possible point
+        CHECK the streamed text always equals the reply without <think>
+        CHECK an unclosed <think> stays hidden and trailing spaces wait
+    STREAMING (with a fake Ollama):
+        CHECK pieces arrive without thinking and add up to the answer
+        CHECK an error mid-reply is an Ollama error, an error while
+            printing is not, and the stream is closed
+        CHECK the context is shown before the answer starts
+"""
+
 import pytest
 
 from rdkit_rag.answering import answer_question, build_context, describe_pair, select_context

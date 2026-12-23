@@ -1,3 +1,24 @@
+"""Tests for definition links and Python to C++ bindings.
+
+Pseudocode:
+
+    CHECK which names look like code, and the short form of qualified names
+    CHECK definitions skip docs and headers and prefer non-test code
+    CHECK links come only from the top describing chunks, ignore plain
+        words, and are ranked by mentions
+    CHECK hybrid search adds the definition a doc mentions
+    BINDINGS:
+        CHECK the bound C++ function is read from each Python binding
+        CHECK a Python name follows the wrapper to the implementation
+            (Boost.Python and nanobind), with the right precedence over
+            same-named C++ or Python code and names differing in case
+        CHECK wrappers prefer a call with the same name and skip error
+            constructors, logging and type-named definitions
+        CHECK names bound to different code are dropped, while overloads
+            that call the same function are kept
+    CHECK search results carry their Python names and wrapped code
+"""
+
 from pathlib import Path
 
 import numpy as np

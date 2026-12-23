@@ -1,4 +1,14 @@
-"""Data models for rdkit-rag."""
+"""Data models for rdkit-rag.
+
+Pseudocode:
+
+    CHUNK:
+        id, file, language, symbol name, first and last line, content,
+        and an optional plain-English description
+    ID(chunk):
+        the first 16 hex digits of a SHA-1 hash of the file, symbol and line range
+        (so indexing the same code again gives the same ids)
+"""
 
 from __future__ import annotations
 

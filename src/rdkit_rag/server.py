@@ -1,15 +1,26 @@
 """A local search server that keeps the index and embedding model loaded.
 
-A search on its own takes about 0.05 s, but every `rdkit-rag search` run
-first spends ~4 s importing PyTorch and loading the embedding model.
-`rdkit-rag serve` does that once and answers searches over HTTP on
-127.0.0.1. `search` and `ask` use a running server automatically and fall
-back to searching in-process when there is none.
+Pseudocode:
 
-The server only listens on the loopback interface and only answers
-JSON requests addressed to 127.0.0.1 or localhost without an Origin header,
-so web pages open in a browser can't use it. Searches run one at a time; the
-index is reloaded when its files change (after `rdkit-rag index`).
+    WHY: a search takes about 0.05 s, but every rdkit-rag search run
+        first spends about 4 s loading PyTorch and the model
+    the request checks below mean a web page in a browser cannot use it
+
+    SERVE:
+        load the index and the embedding model once
+        listen on 127.0.0.1 only
+        ON a search request (query, number of results, mode):
+            refuse it unless it is JSON, has no Origin header and is
+                addressed to 127.0.0.1 or localhost
+            IF the index files changed: reload the index
+                (keep the loaded model IF the new index uses the same one)
+            search, one request at a time
+            reply with the results as JSON
+
+    CONNECT:                                    (used by search and ask)
+        IF RDKIT_RAG_SERVER is off or not a local address: no server
+        ask the server which index folder it serves
+        use it only IF it is this index; ELSE search in-process
 """
 
 from __future__ import annotations

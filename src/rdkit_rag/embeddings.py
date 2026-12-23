@@ -1,7 +1,20 @@
-"""Local embedding generation using sentence-transformers.
+"""Turn chunks and questions into vectors with a local sentence-transformers model.
 
-There is only one embedding implementation in this MVP, so this is a plain
-class rather than an abstract provider interface.
+Pseudocode:
+
+    EMBEDDING TEXT(chunk):
+        a short header: file, language, symbol, line range
+        then the chunk's description, IF it has one
+        then the code or text itself
+
+    EMBED(texts):                               (while indexing)
+        load the model the first time it is needed
+        turn each text into a vector of length 1
+
+    EMBED QUERY(question):                      (for each search)
+        FOR English BGE models: put the search instruction before it
+        turn it into a vector of length 1
+        (so the dot product of two vectors is their cosine similarity)
 """
 
 from __future__ import annotations

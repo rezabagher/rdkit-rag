@@ -1,21 +1,32 @@
 """Plain-English descriptions of code, added to the text that is embedded.
 
-Questions use chemistry words ("octanol-water partition coefficient"), code
-uses identifiers (`MolLogP`), so meaning-based search often misses the code
-that answers a question. A one- or two-sentence description of each
-implementation chunk, written by a local LLM, bridges the two.
+Pseudocode:
 
-Descriptions change only what is embedded. The keyword index, the code shown
-in results and the context given to the answering model are unchanged, so a
-wrong description can only affect ranking, never what anyone reads as code.
-(Adding them to the keyword index as well was tried and helped less.)
+    WHY: questions use chemistry words ("octanol-water partition
+        coefficient"), code uses identifiers (MolLogP), so search by
+        meaning often misses the code; a short description bridges them
+    descriptions change only what is embedded, never the keyword index,
+        the code shown or the context given to the model, so a wrong
+        description can only affect ranking
+        (adding them to the keyword index too was tried and helped less)
+    the key leaves out line numbers, so a description survives edits
+        elsewhere in the file
 
-Descriptions are looked up by description_key: the file, symbol and code,
-but not the line numbers, so a description survives edits elsewhere in the
-file. They come from two files:
-- the one shipped with rdkit-rag, for the RDKit code it was generated from;
-- one written by `rdkit-rag describe` in the index directory, for code the
-  shipped file doesn't cover. Local descriptions take precedence.
+    ATTACH(chunks):                             (during index)
+        IF RDKIT_RAG_DESCRIPTIONS is off: attach none
+        take the shipped descriptions, with the local ones overriding them
+        FOR EACH implementation chunk (not docs, headers or tests):
+            work out its key: a hash of its file, symbol and code
+                (no line numbers)
+            attach the description stored under that key, IF any
+
+    DESCRIBE(chunks):                           (rdkit-rag describe)
+        pick the implementation chunks with no description, each code once
+        FOR EACH of them:
+            ask the local model for one or two sentences about the code
+            IF the connection drops: retry a few times, then stop
+            append its key and description to the local file at once
+                (so a stopped run keeps everything written so far)
 """
 
 from __future__ import annotations

@@ -1,3 +1,16 @@
+"""Tests for checking the citations in an answer.
+
+Pseudocode:
+
+    FOR EACH way a model writes a citation (in brackets or not, one line
+    or a range, spaces in the range, ./ or Code/ or a URL in front):
+        CHECK it is found and gets the right status
+    CHECK a repeated citation counts once, a path matching several files
+        is ambiguous, and a cut source only counts the lines it showed
+    CHECK answering checks citations only against the chunks in the context,
+        and shows the model how to cite each source
+"""
+
 import pytest
 
 from rdkit_rag.answering import CITATION_REMINDER, _format_block, answer_question, select_context
