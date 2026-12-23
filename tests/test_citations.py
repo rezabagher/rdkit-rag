@@ -104,7 +104,7 @@ def test_answer_checks_citations_against_the_included_chunks_only():
             return results
 
     class Model:
-        def ask(self, question, context):
+        def ask(self, question, context, on_text=None):
             return "[Code/GraphMol/FindRings.cpp:790-798] [Code/GraphMol/Wrap/MolOps.cpp:321-326]"
 
     # Room for the first chunk only: the second citation is not backed.
@@ -123,7 +123,7 @@ def test_the_model_is_shown_how_to_cite_each_source():
             return [result]
 
     class Model:
-        def ask(self, question, context):
+        def ask(self, question, context, on_text=None):
             sent.update(question=question, context=context)
             return ""
 

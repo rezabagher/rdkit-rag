@@ -171,11 +171,7 @@ def answer_question(
     context, included = select_context(results, max_context_chars)
     if on_context is not None:
         on_context(context)
-    question += CITATION_REMINDER
-    if on_text is None:
-        answer = ollama_client.ask(question, context)
-    else:
-        answer = ollama_client.ask(question, context, on_text=on_text)
+    answer = ollama_client.ask(question + CITATION_REMINDER, context, on_text=on_text)
     return AnswerResult(
         answer=answer,
         sources=format_sources(included),

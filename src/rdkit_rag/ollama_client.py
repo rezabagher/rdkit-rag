@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from contextlib import closing
 
 SYSTEM_PROMPT = """You are an assistant helping a developer understand the RDKit source code.
 
@@ -29,7 +30,6 @@ Rules:
 # part of the answer, so strip it. A block left open (the reply was cut off
 # while thinking) is dropped to the end.
 _THINK_RE = re.compile(r"<think>.*?(?:</think>|\Z)", re.DOTALL | re.IGNORECASE)
-_TAG_RE = {tag: re.compile(re.escape(tag), re.IGNORECASE) for tag in ("<think>", "</think>")}
 
 
 class OllamaUnavailableError(Exception):
@@ -52,6 +52,12 @@ def _field(obj, name: str):
     return getattr(obj, name, None)
 
 
+def _content(response) -> str:
+    """The message text of a chat response or of one streamed part."""
+    message = _field(response, "message")
+    return (_field(message, "content") if message is not None else None) or ""
+
+
 def _normalize_model_name(name: str) -> str:
     """Ollama treats an untagged name as ':latest'. Only the last path
     segment can carry a tag ("registry.local:5000/qwen" is untagged)."""
@@ -70,6 +76,7 @@ class ThinkFilter:
     </think>), and whitespace is held back until more text follows it."""
 
     _OPEN, _CLOSE = "<think>", "</think>"
+    _TAG_RE = {tag: re.compile(re.escape(tag), re.IGNORECASE) for tag in (_OPEN, _CLOSE)}
 
     def __init__(self) -> None:
         self._pending = ""
@@ -84,7 +91,7 @@ class ThinkFilter:
             tag = self._CLOSE if self._thinking else self._OPEN
             # Not self._pending.lower().find(tag): lower() can change the
             # length of a string ("İ"), and so every position after it.
-            match = _TAG_RE[tag].search(self._pending)
+            match = self._TAG_RE[tag].search(self._pending)
             if match is None:
                 break
             if not self._thinking:
@@ -186,14 +193,12 @@ class OllamaClient:
         except Exception as e:
             raise OllamaRequestError(f"Ollama request failed: {e}") from e
 
-        message = _field(response, "message")
-        content = _field(message, "content") if message is not None else None
-        return strip_thinking(content or "")
+        return strip_thinking(_content(response))
 
     def ask(self, question: str, context: str, on_text: Callable[[str], None] | None = None) -> str:
-        """The answer to a question about the context. With on_text, the
-        answer is streamed: on_text receives each new piece of it (without
-        any thinking) as the model writes it."""
+        """The answer to a question about the context, without any thinking.
+        It is streamed: on_text, if given, receives each new piece of the
+        answer as the model writes it."""
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
@@ -201,32 +206,26 @@ class OllamaClient:
                 "content": f"Repository context:\n\n{context}\n\nQuestion: {question}",
             },
         ]
+        shown = []
+        # closing(): if on_text fails, the stream is closed at once, so
+        # Ollama stops generating instead of finishing an abandoned answer.
+        with closing(self._answer_pieces(messages)) as pieces:
+            for piece in pieces:
+                if piece:
+                    shown.append(piece)
+                    if on_text is not None:
+                        on_text(piece)
+        return "".join(shown)
+
+    def _answer_pieces(self, messages: list[dict]):
+        """The answer as the model streams it, without thinking (some pieces
+        are empty). Ollama errors, also those while streaming, are raised as
+        OllamaRequestError; an error in the caller's loop, such as a closed
+        pipe while printing, never passes through here."""
+        visible = ThinkFilter()
         try:
-            client = self._client()
-            if on_text is None:
-                response = client.chat(model=self.model, messages=messages)
-                message = _field(response, "message")
-                content = _field(message, "content") if message is not None else None
-                return strip_thinking(content or "")
-            parts = iter(client.chat(model=self.model, messages=messages, stream=True))
+            for part in self._client().chat(model=self.model, messages=messages, stream=True):
+                yield visible.feed(_content(part))
         except Exception as e:
             raise OllamaRequestError(f"Ollama request failed: {e}") from e
-
-        pieces, visible = [], ThinkFilter()
-        while True:
-            try:
-                part = next(parts, None)
-            except Exception as e:
-                raise OllamaRequestError(f"Ollama request failed: {e}") from e
-            if part is None:
-                break
-            message = _field(part, "message")
-            piece = (_field(message, "content") if message is not None else None) or ""
-            pieces.append(piece)
-            # Outside the try: an error in on_text (a closed pipe) is not
-            # an Ollama error.
-            if shown := visible.feed(piece):
-                on_text(shown)
-        if shown := visible.flush():
-            on_text(shown)
-        return strip_thinking("".join(pieces))
+        yield visible.flush()

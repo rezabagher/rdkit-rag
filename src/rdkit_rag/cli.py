@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 import time
 from enum import Enum
 from pathlib import Path
@@ -305,6 +307,11 @@ def ask(
         typer.echo()
         typer.secho("Stopped.", fg=typer.colors.YELLOW)
         raise typer.Exit(code=130)
+    except BrokenPipeError:
+        # The reader went away (`ask ... | head`). Send the rest of the
+        # output nowhere, so Python does not report the pipe again at exit.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        raise typer.Exit(code=1)
 
     typer.echo()
     typer.echo()
